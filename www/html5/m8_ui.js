@@ -47,8 +47,19 @@ export class M8UI {
     this.roomInvitations=createRoomInvitationBanner(this);this.stage.append(this.roomInvitations.root);
     this.viewport.append(this.stage);host.replaceChildren(this.viewport);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(host);this.resize();
-    this.content.append(element('h1','BANG BANG','m8-boot-title'),note('Đang tải giao diện…','m8-boot-note'));
-    this.ready=this.assets.load().then(()=>{this.loaded=true;this.buildChrome();this.navigate(this.state?.phase==='ready'?'lobby':'login');this.update(this.state);})
+    // Authentication is available before the large game catalogs finish loading.
+    this.screen='login';host.dataset.screen='login';
+    this.header.hidden=true;this.footer.hidden=true;this.back.hidden=true;this.buildLogin();
+    this.ready=this.assets.load().then(()=>{
+      this.loaded=true;this.buildChrome();
+      if(this.state?.phase==='ready')this.navigate('lobby');
+      else {
+        // Keep typed credentials and focus intact when artwork becomes ready.
+        this.content.prepend(this.art('lobby.background',0,0,{width:1000,height:600}),this.art('lobby.platform',0,0));
+        this.updateChrome('login');
+      }
+      this.update(this.state);
+    })
       .catch(error=>{this.status.textContent=error.message;this.content.append(actionButton('Tải lại',()=>location.reload()));});
     this.clock=setInterval(()=>this.updateCountdown(),200);
   }
@@ -240,7 +251,10 @@ export class M8UI {
         ||this.settingsScope.phase!==state.play.phase))this.closeSettings?.(false);
     this.settingsController?.update(state);
     this.roomInvitations.update();
-    if(!this.loaded)return;
+    if(!this.loaded){
+      setText(this.status,state.message||'');this.status.hidden=!this.status.textContent;
+      this.renderCurrent();return;
+    }
     const phase=state.play.phase;
     const inBattle=phase==='scene'&&state.phase==='ready';
     this.host.hidden=inBattle;this.assets.setEnabled(!inBattle);this.menuAudio.setActive(!inBattle);
@@ -287,7 +301,7 @@ export class M8UI {
   }
   buildLogin() {
     const registering=this.authMode==='register';
-    this.content.append(this.art('lobby.background',0,0,{width:1000,height:600}),this.art('lobby.platform',0,0));
+    if(this.loaded)this.content.append(this.art('lobby.background',0,0,{width:1000,height:600}),this.art('lobby.platform',0,0));
     const box=place(element('form',null,'m8-login m8-panel'),320,registering?24:64,360,registering?530:440);
     box.setAttribute('aria-label',registering?'Đăng ký tài khoản':'Đăng nhập tài khoản');
     box.append(element('h1','BANG BANG'),element('p',registering?'Tạo tài khoản mới':'Đăng nhập để vào sảnh','m8-subtitle'));
