@@ -216,13 +216,17 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200,dict(success=True,setup=setup,tanks=list(AI_TANKS.values())))
             except ValueError as exc:
                 return self._json(400,dict(success=False,message=str(exc)))
-        if path == "/api/login":
+        if path in ("/api/login", "/api/register"):
             payload = self._read_json()
-            result = STORE.login(str(payload.get("username") or ""), str(payload.get("password") or ""))
+            if not isinstance(payload, dict):
+                return self._json(400, {"success": False, "message": "Dữ liệu tài khoản không hợp lệ."})
+            username, password = str(payload.get("username") or ""), str(payload.get("password") or "")
+            result = (STORE.register(username, password, str(payload.get("confirmPassword") or ""))
+                      if path == "/api/register" else STORE.login(username, password))
             if result.get("success"):
                 cookie = result.pop("cookie")
                 return self._json(200, result, set_cookie=cookie)
-            return self._json(200, result, clear_cookie=True)
+            return self._json(200, result, clear_cookie=path == "/api/login")
         if path == "/api/session":
             result = STORE.refresh_from_cookie(self._cookie())
             if result is None:

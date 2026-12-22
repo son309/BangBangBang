@@ -183,13 +183,21 @@ export class LobbyConnection {
   }
 
   async login(username, password) {
+    return this.authenticate('/api/login', {username, password});
+  }
+
+  async register(username, password, confirmPassword) {
+    return this.authenticate('/api/register', {username, password, confirmPassword});
+  }
+
+  async authenticate(path, payload) {
     const generation = ++this.generation;
     await this.closeChannels();
     if (generation !== this.generation) return false;
     this.state = this.emptyState();
     this.phase('web', 'Đang xác thực tài khoản…');
     let result;
-    try { result = await webRequest('/api/login', {username, password}); }
+    try { result = await webRequest(path, payload); }
     catch (error) {
       if (generation === this.generation) this.phase('error', error.message);
       return false;

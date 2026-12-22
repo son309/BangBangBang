@@ -149,3 +149,9 @@ Hiện hãy dùng mục 3 để chơi trên một máy. Phần LAN này giải t
 ## Thành phần đi kèm
 
 Gói gồm mã nguồn chạy game, database mẫu, tài nguyên và Python 3.13.15 x64. Giấy phép của Python và thư viện đi kèm được giữ trong các thư mục tương ứng.
+
+## Tài khoản và tiến trình riêng
+
+Chọn **Chưa có tài khoản? Đăng ký**, nhập tên tài khoản, mật khẩu và xác nhận mật khẩu. Đăng ký thành công sẽ tự vào sảnh. Đăng nhập không tự tạo tài khoản nữa. Mỗi tài khoản có mã nhân vật riêng, kho tank/vật phẩm, tiền, thiết lập và tiến trình PvE riêng trong SQLite. Mẫu khởi đầu có thể giống nhau nhưng các thay đổi sau đó được lưu độc lập. Tài khoản đã tạo trước bản đăng ký vẫn đăng nhập và giữ tiến trình cũ.
+
+Bản Railway lưu SQLite tại `/persist/bangbang.sqlite3` trên volume. Không xóa hoặc ghi đè volume khi cập nhật game. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
