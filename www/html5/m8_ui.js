@@ -246,6 +246,7 @@ export class M8UI {
     this.host.hidden=inBattle;this.assets.setEnabled(!inBattle);this.menuAudio.setActive(!inBattle);
     document.body.dataset.m8Battle=inBattle?'true':'false';
     if(state.phase==='ready') {
+      this.authMode='login';
       if(['room','selecting','loading'].includes(phase)&&phase!==previous?.play.phase)this.navigate(phase);
       else if(['login','boot'].includes(this.screen))this.navigate(phase==='lobby'?'lobby':phase);
       else if(phase==='lobby'&&previous?.play.phase!=='lobby')this.navigate(isWorldBossScene(previous?.play.scene)?'worldboss':'lobby');
