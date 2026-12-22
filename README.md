@@ -155,3 +155,11 @@ Gói gồm mã nguồn chạy game, database mẫu, tài nguyên và Python 3.13
 Chọn **Chưa có tài khoản? Đăng ký**, nhập tên tài khoản, mật khẩu và xác nhận mật khẩu. Đăng ký thành công sẽ tự vào sảnh. Đăng nhập không tự tạo tài khoản nữa. Mỗi tài khoản có mã nhân vật riêng, kho tank/vật phẩm, tiền, thiết lập và tiến trình PvE riêng trong SQLite. Mẫu khởi đầu có thể giống nhau nhưng các thay đổi sau đó được lưu độc lập. Tài khoản đã tạo trước bản đăng ký vẫn đăng nhập và giữ tiến trình cũ.
 
 Bản Railway lưu SQLite tại `/persist/bangbang.sqlite3` trên volume. Không xóa hoặc ghi đè volume khi cập nhật game. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
+
+## Trang quản trị chỉ đọc
+
+Mở `/admin/` trên link game. Quản trị viên đăng nhập bằng thông tin riêng của server, không dùng phiên người chơi. Trang có tổng tài khoản, tìm kiếm/phân trang, phân loại dữ liệu mẫu và tiền tố `qa_`, cùng chi tiết tank, tiền, kho và tiến trình PvE. Trang không cung cấp sửa/xóa tài khoản hoặc SQL tùy ý.
+
+Cấu hình riêng trên Railway: `BB_DASHBOARD_USERNAME`, `BB_DASHBOARD_PASSWORD_SALT`, `BB_DASHBOARD_PASSWORD_HASH`. Hash dùng định dạng PBKDF2 của `auth_store.new_password_hash`; không đưa mật khẩu hoặc biến môi trường vào GitHub. Thiếu cấu hình thì đăng nhập quản trị bị vô hiệu hóa. Phiên quản trị có thời hạn 30 phút, cookie riêng, giới hạn thử sai và được xóa khi server khởi động lại. Database được truy cập ở chế độ chỉ đọc.
+
+Sites gateway cần cho phép chính xác `/admin/` và hai asset của trang; các API quản trị local cũ vẫn bị chặn. Chạy kiểm tra với `python3 -m unittest discover -s tests -p 'test_*.py' -v`.

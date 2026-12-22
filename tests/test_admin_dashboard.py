@@ -1,0 +1,98 @@
+"""Prove admin isolation and read-only database access through actual HTTP."""
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import secrets
+import sqlite3
+import sys
+import tempfile
+import threading
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'server'))
+import app
+import admin_dashboard as dashboard
+from auth_store import new_password_hash
+
+class QuietHandler(app.Handler):
+    def log_request(self,*args):pass
+    def log_error(self,*args):pass
+
+class DashboardTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp=tempfile.TemporaryDirectory();cls.path=Path(cls.temp.name)/'live.sqlite3'
+        a,b=sqlite3.connect(ROOT/'data/bangbang.sqlite3'),sqlite3.connect(cls.path);a.backup(b);a.close();b.close()
+        cls.original={k:os.environ.get(k) for k in ('BB_DATABASE','BB_DASHBOARD_USERNAME','BB_DASHBOARD_PASSWORD_SALT','BB_DASHBOARD_PASSWORD_HASH','BB_PUBLIC_ORIGIN')}
+        salt=secrets.token_hex(16)
+        os.environ.update(BB_DATABASE=str(cls.path),BB_DASHBOARD_USERNAME='operator_test',BB_DASHBOARD_PASSWORD_SALT=salt,
+                          BB_DASHBOARD_PASSWORD_HASH=new_password_hash('operator-test-secret',salt))
+        cls.server=app.Server(('127.0.0.1',0),QuietHandler);cls.host='127.0.0.1:'+str(cls.server.server_port)
+        os.environ['BB_PUBLIC_ORIGIN']='http://'+cls.host
+        cls.thread=threading.Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown();cls.server.server_close()
+        for k,v in cls.original.items():
+            if v is None:os.environ.pop(k,None)
+            else:os.environ[k]=v
+        cls.temp.cleanup()
+    def setUp(self):
+        dashboard._sessions.clear();dashboard._failures.clear()
+    def call(self,path,method='GET',data=None,cookie='',origin=None):
+        conn=http.client.HTTPConnection(self.host,timeout=10);headers={}
+        if data is not None:headers['Content-Type']='application/json'
+        if cookie:headers['Cookie']=cookie
+        if method=='POST':headers['Origin']=origin or 'http://'+self.host
+        conn.request(method,path,json.dumps(data).encode() if data is not None else None,headers)
+        r=conn.getresponse();body=r.read();out=(r.status,dict(r.getheaders()),body);conn.close();return out
+    def login(self):
+        status,headers,body=self.call('/api/management/login','POST',{'username':'operator_test','password':'operator-test-secret'})
+        self.assertEqual(status,200);return headers['Set-Cookie'].split(';')[0],headers
+    def test_anonymous_and_player_sessions_cannot_read_accounts(self):
+        for path in ['/api/management/summary','/api/management/players','/api/management/players/30000791']:
+            status,headers,body=self.call(path,cookie='bb_web_session=not-admin')
+            self.assertEqual(status,401);self.assertNotIn(b'danchoi36',body)
+        self.assertEqual(self.call('/api/management/login','POST',{'username':'ordinary_player','password':'wrong'})[0],401)
+    def test_login_origin_cookie_expiry_and_logout(self):
+        data={'username':'operator_test','password':'operator-test-secret'}
+        self.assertEqual(self.call('/api/management/login','POST',data,origin='https://evil.invalid')[0],403)
+        cookie,headers=self.login()
+        for part in ['HttpOnly','Secure','SameSite=Strict','Path=/api/management/']:self.assertIn(part,headers['Set-Cookie'])
+        self.assertIn('no-store',headers['Cache-Control'])
+        self.assertEqual(self.call('/api/management/session',cookie=cookie)[0],200)
+        self.assertEqual(self.call('/api/management/logout','POST',{},cookie=cookie)[0],200)
+        self.assertEqual(self.call('/api/management/summary',cookie=cookie)[0],401)
+        cookie,_=self.login();key=next(iter(dashboard._sessions));user,_,cfg=dashboard._sessions[key];dashboard._sessions[key]=(user,0,cfg)
+        self.assertEqual(self.call('/api/management/session',cookie=cookie)[0],401)
+    def test_readonly_counts_search_pages_details_and_no_secrets(self):
+        cookie,_=self.login()
+        with sqlite3.connect(self.path) as db:
+            expected=db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+            before=list(db.iterdump())
+        status,_,body=self.call('/api/management/summary',cookie=cookie);self.assertEqual(status,200)
+        self.assertEqual(json.loads(body)['total'],expected)
+        status,_,body=self.call('/api/management/players?search=danchoi36&limit=1',cookie=cookie)
+        self.assertEqual(status,200);data=json.loads(body);self.assertEqual(len(data['accounts']),1)
+        user=data['accounts'][0];self.assertEqual(user['username'],'danchoi36')
+        ident=user['profileId'];status,_,body=self.call('/api/management/players/'+str(ident),cookie=cookie)
+        self.assertEqual(status,200);detail=json.loads(body);self.assertIn('tanks',detail);self.assertIn('pve',detail)
+        for key in ['pw','salt','password','cookie','loginToken','sessions','game_token']:self.assertNotIn(key,detail)
+        self.assertEqual(self.call('/api/management/players?category=bad',cookie=cookie)[0],400)
+        self.assertEqual(self.call('/api/management/players?search=%27%20OR%201=1--',cookie=cookie)[0],200)
+        self.assertEqual(self.call('/api/management/players/0',cookie=cookie)[0],404)
+        self.assertEqual(self.call('/api/management/delete','POST',{},cookie=cookie)[0],405)
+        with sqlite3.connect(self.path) as db:self.assertEqual(list(db.iterdump()),before)
+    def test_assets_and_rate_limit_and_disabled_configuration(self):
+        for path in dashboard.ASSETS:
+            status,headers,_=self.call(path);self.assertEqual(status,200);self.assertIn("frame-ancestors 'none'",headers['Content-Security-Policy'])
+        for _ in range(5):self.assertEqual(self.call('/api/management/login','POST',{'username':'bad','password':'bad'})[0],401)
+        self.assertEqual(self.call('/api/management/login','POST',{'username':'bad','password':'bad'})[0],429)
+        dashboard._failures.clear();old=os.environ.pop('BB_DASHBOARD_PASSWORD_HASH')
+        try:self.assertEqual(self.call('/api/management/login','POST',{'username':'bad','password':'bad'})[0],503)
+        finally:os.environ['BB_DASHBOARD_PASSWORD_HASH']=old
+
+if __name__=='__main__':unittest.main()

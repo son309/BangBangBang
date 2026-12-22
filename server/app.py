@@ -56,6 +56,9 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_HEAD(self) -> None:
+        from admin_dashboard import handle as dashboard
+        if dashboard(self):
+            return
         path = urlparse(self.path).path
         import admin_buff
         if path.startswith('/api/admin/'):
@@ -119,6 +122,9 @@ class Handler(SimpleHTTPRequestHandler):
         return None
 
     def do_GET(self) -> None:
+        from admin_dashboard import handle as dashboard
+        if dashboard(self):
+            return
         path = urlparse(self.path).path
         import admin_buff
         if path.startswith('/api/admin/'):
@@ -199,6 +205,9 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self) -> None:
+        from admin_dashboard import handle as dashboard
+        if dashboard(self):
+            return
         path = urlparse(self.path).path
         if path.startswith('/api/admin/'):
             import admin_buff

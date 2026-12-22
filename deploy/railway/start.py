@@ -52,7 +52,8 @@ def guard(original):
         path = unquote(urlsplit(self.path).path)
         if any(part in ('.', '..') for part in path.split('/')) or '\\' in path:
             return self.send_error(400)
-        if path.startswith(('/admin', '/api/admin/')):
+        dashboard_paths={'/admin','/admin/','/admin/dashboard.js','/admin/dashboard.css'}
+        if (path.startswith('/admin') and path not in dashboard_paths) or path.startswith('/api/admin/'):
             return self.send_error(404)
         origin = self.headers.get('Origin')
         if self.command == 'POST' and origin and origin.rstrip('/') != public_origin:
