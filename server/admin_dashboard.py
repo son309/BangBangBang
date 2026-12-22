@@ -1,6 +1,7 @@
-"""Read-only operator dashboard. Separate credentials and cookies from players."""
+"""Operator dashboard with isolated authentication and confirmed account deletion."""
 from collections import deque
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from auth_store import verify_password
 import storage
+import admin_accounts
+import account_lifecycle as lifecycle
 
 COOKIE = 'bb_dashboard_session'
 COOKIE_PATH = '/api/management/'
@@ -109,9 +112,9 @@ def _account(db,row,seeds):
 
 
 def _summary(db,seeds):
-    names=[r[0] for r in db.execute('SELECT username FROM users')]
+    names=[r[0] for r in db.execute('SELECT username FROM users') if not lifecycle.blocked(db,r[0])]
     groups={kind:sum(_category(name,seeds)==kind for name in names) for kind in ('player','test','seed')}
-    return dict(total=len(names),withCharacter=db.execute('SELECT COUNT(*) FROM characters').fetchone()[0],
+    return dict(total=len(names),withCharacter=sum(not lifecycle.blocked(db,r[0]) for r in db.execute('SELECT username FROM characters')),
                 categories=groups,generatedAt=int(time.time()))
 
 
@@ -124,7 +127,7 @@ def _players(db,query,seeds):
     category=query.get('category',['all'])[0]
     if category not in ('all','player','test','seed'):raise ValueError('Bộ lọc không hợp lệ.')
     names=[r[0] for r in db.execute('SELECT username FROM users ORDER BY created DESC,username')
-           if search.casefold() in r[0].casefold() and (category=='all' or _category(r[0],seeds)==category)]
+           if not lifecycle.blocked(db,r[0]) and search.casefold() in r[0].casefold() and (category=='all' or _category(r[0],seeds)==category)]
     total=len(names);page=min(page,max(1,(total+limit-1)//limit))
     rows=[]
     for name in names[(page-1)*limit:page*limit]:
@@ -135,7 +138,7 @@ def _players(db,query,seeds):
 
 def _detail(db,ident,seeds):
     row=db.execute(_SELECT+' WHERE c.profile_id=?',(ident,)).fetchone()
-    if row is None:return None
+    if row is None or lifecycle.blocked(db,row['username']):return None
     result=_account(db,row,seeds)
     result['tanks']=[]
     for record, in db.execute('SELECT data FROM garage WHERE profile_id=? ORDER BY ordinal',(ident,)):
@@ -151,6 +154,81 @@ def _detail(db,ident,seeds):
     inventory=json.loads(r[0]) if r else {}
     result['inventory']={str(k):len(v) for k,v in inventory.items() if isinstance(v,list)}
     return result
+
+
+def _login(h,username,password,game=False):
+    if not isinstance(username,str) or not isinstance(password,str) or len(password)>128:
+        _reply(h,400,{"success":False,"error":"Thông tin đăng nhập không hợp lệ."});return True
+    if not _origin_ok(h):
+        _reply(h,403,{'success':False,'error':'Nguồn truy cập không hợp lệ.'});return True
+    with _lock:
+        _prune()
+        if len(_failures)>=5:
+            _reply(h,429,{'success':False,'error':'Đã nhập sai nhiều lần. Chờ một phút rồi thử lại.'});return True
+        expected,salt,encoded=_config()
+        if not expected or not salt or not encoded:
+            _reply(h,503,{'success':False,'error':'Chưa cấu hình tài khoản quản trị.'});return True
+        if username!=expected or not verify_password(password,salt,encoded):
+            _failures.append(time.time())
+            _reply(h,401,{'success':False,'error':'Sai tài khoản hoặc mật khẩu quản trị.'});return True
+        token=secrets.token_hex(32)
+        if len(_sessions)>=16:del _sessions[next(iter(_sessions))]
+        _sessions[hashlib.sha256(token.encode()).digest()]=(username,time.time()+SESSION_SECONDS,_config())
+    value={'success':True,'username':username}
+    if game:value['redirect']='/admin/'
+    _reply(h,200,value,cookie=token);return True
+
+
+def game_login(h,payload):
+    expected,_,_=_config()
+    if expected and str(payload.get('username') or '').strip()==expected:
+        return _login(h,expected,str(payload.get('password') or ''),game=True)
+    return False
+
+
+def _delete(h,path):
+    try:
+        size=int(h.headers.get('Content-Length','0'))
+        if not 0<size<=8192:raise ValueError()
+        body=json.loads(h.rfile.read(size))
+        if not isinstance(body,dict):raise ValueError()
+        # Bind preview signatures to this exact dashboard session. Nothing from
+        # player authentication can authorize an account mutation.
+        key=hashlib.sha256((_cookie(h)+_config()[2]).encode()).digest()
+        if path.endswith('delete-preview'):
+            username=body.get('username')
+            if not isinstance(username,str):raise ValueError()
+            db=_open()
+            try:record=admin_accounts._record(db,username)
+            finally:db.close()
+            if record is None:_reply(h,404,{'error':'Không tìm thấy tài khoản.'});return True
+            target=admin_accounts._public(record,key)
+            intent={'action':'delete','request_id':secrets.token_hex(16),'target':{k:target[k] for k in ('username','profile_id','revision')}}
+            admin_accounts.initialize()
+            preview,digest=admin_accounts.preview(intent,key)
+            expires=int(time.time())+180
+            proof=str(expires)+'.'+hmac.new(key,(str(expires)+':'+digest).encode(),hashlib.sha256).hexdigest()
+            _reply(h,200,{'intent':intent,'previewToken':proof,'warnings':preview['warnings']});return True
+        intent=body.get('intent')
+        if not isinstance(intent,dict) or intent.get('action')!='delete':raise ValueError()
+        _,salt,encoded=_config()
+        with _lock:
+            _prune()
+            if len(_failures)>=5:
+                _reply(h,429,{'error':'Chờ một phút rồi thử lại.'});return True
+            if not isinstance(body.get('password'),str) or len(body['password'])>128 or not verify_password(body['password'],salt,encoded):
+                _failures.append(time.time());_reply(h,403,{'error':'Mật khẩu quản trị không đúng.'});return True
+        def proof_check(token,digest):
+            if not isinstance(token,str):return False
+            exp,sep,signature=token.partition('.')
+            return (sep and exp.isdigit() and time.time()<int(exp)<=time.time()+180
+                    and hmac.compare_digest(signature,hmac.new(key,(exp+':'+digest).encode(),hashlib.sha256).hexdigest()))
+        result=admin_accounts.execute({'intent':body.get('intent'),'preview_token':body.get('previewToken'),
+                                      'confirmation':body.get('confirmation')},key,proof_check)
+        _reply(h,200,{'message':result['result']['message']})
+    except admin_accounts.AccountError as exc:_reply(h,exc.status,{'error':str(exc)})
+    except (ValueError,TypeError,KeyError):_reply(h,400,{'error':'Thông tin xác nhận không hợp lệ. Chọn lại tài khoản.'})
+    return True
 
 
 def handle(h):
@@ -176,23 +254,15 @@ def handle(h):
             username,password=payload.get('username',''),payload.get('password','')
             if not isinstance(username,str) or not isinstance(password,str) or len(password)>128:raise ValueError()
         except (ValueError,AttributeError):_reply(h,400,{'error':'Thông tin đăng nhập không hợp lệ.'});return True
-        with _lock:
-            _prune()
-            if len(_failures)>=5:_reply(h,429,{'error':'Đã nhập sai nhiều lần. Chờ một phút rồi thử lại.'});return True
-            expected,salt,encoded=_config()
-            if not expected or not salt or not encoded:_reply(h,503,{'error':'Chưa cấu hình tài khoản quản trị.'});return True
-            if username!=expected or not verify_password(password,salt,encoded):
-                _failures.append(time.time());_reply(h,401,{'error':'Sai tài khoản hoặc mật khẩu quản trị.'});return True
-            token=secrets.token_hex(32)
-            if len(_sessions)>=16:del _sessions[next(iter(_sessions))]
-            _sessions[hashlib.sha256(token.encode()).digest()]=(username,time.time()+SESSION_SECONDS,_config())
-        _reply(h,200,{'username':username},cookie=token);return True
+        return _login(h,username,password)
     username=_session(h)
     if username is None:_reply(h,401,{'error':'Hãy đăng nhập tài khoản quản trị.'});return True
     if path==COOKIE_PATH+'logout' and h.command=='POST':
         with _lock:_sessions.pop(hashlib.sha256(_cookie(h).encode()).digest(),None)
         _reply(h,200,{'ok':True},cookie='');return True
-    if h.command!='GET':_reply(h,405,{'error':'Chỉ hỗ trợ xem dữ liệu.'});return True
+    if h.command=='POST' and path in (COOKIE_PATH+'delete-preview',COOKIE_PATH+'delete'):
+        return _delete(h,path)
+    if h.command!='GET':_reply(h,405,{'error':'Phương thức không hợp lệ.'});return True
     if path==COOKIE_PATH+'session':_reply(h,200,{'username':username});return True
     db=None
     try:

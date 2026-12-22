@@ -292,11 +292,11 @@ export class M8UI {
     box.setAttribute('aria-label',registering?'Đăng ký tài khoản':'Đăng nhập tài khoản');
     box.append(element('h1','BANG BANG'),element('p',registering?'Tạo tài khoản mới':'Đăng nhập để vào sảnh','m8-subtitle'));
     this.loginUser=textInput('',{placeholder:'Tài khoản',maxLength:32});this.loginUser.autocomplete='username';
-    this.loginUser.required=true;this.loginUser.minLength=3;this.loginUser.dataset.testid='m8-username';
+    this.loginUser.required=true;this.loginUser.minLength=registering?3:1;this.loginUser.dataset.testid='m8-username';
     if(registering)this.loginUser.pattern='[A-Za-z0-9_]{3,32}';
     this.loginPassword=textInput('',{placeholder:'Mật khẩu',type:'password',maxLength:128});
     this.loginPassword.autocomplete=registering?'new-password':'current-password';
-    this.loginPassword.required=true;this.loginPassword.minLength=6;this.loginPassword.dataset.testid='m8-password';
+    this.loginPassword.required=true;this.loginPassword.minLength=registering?6:1;this.loginPassword.dataset.testid='m8-password';
     box.append(field('Tài khoản',this.loginUser),field('Mật khẩu',this.loginPassword));
     this.registerConfirm=null;
     if(registering){

@@ -126,8 +126,9 @@ export class NativeChannel {
 export async function webRequest(path, payload = {}) {
   const response = await fetch(path, {method: 'POST', credentials: 'same-origin', cache: 'no-store',
     headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
-  if (!response.ok) throw new Error(`HTTP ${response.status}: không gửi được yêu cầu.`);
-  return response.json();
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || result.error || `HTTP ${response.status}: không gửi được yêu cầu.`);
+  return result;
 }
 
 /** Authenticated lobby transport shared by M2 and the M3 room client. */
@@ -204,6 +205,7 @@ export class LobbyConnection {
     }
     if (generation !== this.generation) return false;
     if (!result.success) { this.phase('error', result.message || 'Đăng nhập thất bại.'); return false; }
+    if (result.redirect === '/admin/') { location.assign('/admin/'); return true; }
     // /api/session mints a separate native token. Using the /api/login token in
     // C51 would shorten the row containing the browser cookie to five minutes.
     return this.connect();

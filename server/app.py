@@ -229,6 +229,11 @@ class Handler(SimpleHTTPRequestHandler):
             payload = self._read_json()
             if not isinstance(payload, dict):
                 return self._json(400, {"success": False, "message": "Dữ liệu tài khoản không hợp lệ."})
+            from admin_dashboard import game_login, _config
+            if path == "/api/register" and str(payload.get("username") or "").strip() == _config()[0]:
+                return self._json(200, {"success": False, "message": "Tên tài khoản đã được sử dụng."})
+            if path == "/api/login" and game_login(self, payload):
+                return
             username, password = str(payload.get("username") or ""), str(payload.get("password") or "")
             result = (STORE.register(username, password, str(payload.get("confirmPassword") or ""))
                       if path == "/api/register" else STORE.login(username, password))

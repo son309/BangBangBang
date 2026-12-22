@@ -10,12 +10,18 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
+import time
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'server'))
 import app
 import admin_dashboard as dashboard
-from auth_store import new_password_hash
+from auth_store import new_password_hash, Store
+import characters
+import storage
+import account_lifecycle
+import admin_accounts
 
 class QuietHandler(app.Handler):
     def log_request(self,*args):pass
@@ -71,7 +77,7 @@ class DashboardTests(unittest.TestCase):
     def test_readonly_counts_search_pages_details_and_no_secrets(self):
         cookie,_=self.login()
         with sqlite3.connect(self.path) as db:
-            expected=db.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+            expected=sum(not account_lifecycle.blocked(db,r[0]) for r in db.execute('SELECT username FROM users'))
             before=list(db.iterdump())
         status,_,body=self.call('/api/management/summary',cookie=cookie);self.assertEqual(status,200)
         self.assertEqual(json.loads(body)['total'],expected)
@@ -91,8 +97,60 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.call('/api/management/players?category=bad',cookie=cookie)[0],400)
         self.assertEqual(self.call('/api/management/players?search=%27%20OR%201=1--',cookie=cookie)[0],200)
         self.assertEqual(self.call('/api/management/players/0',cookie=cookie)[0],404)
-        self.assertEqual(self.call('/api/management/delete','POST',{},cookie=cookie)[0],405)
+        self.assertEqual(self.call('/api/management/delete','POST',{},cookie=cookie)[0],400)
         with sqlite3.connect(self.path) as db:self.assertEqual(list(db.iterdump()),before)
+    def test_game_entry_redirects_admin_without_creating_player_session(self):
+        salt=secrets.token_hex(16)
+        with patch.dict(os.environ,BB_DASHBOARD_PASSWORD_HASH=new_password_hash('admin',salt),BB_DASHBOARD_PASSWORD_SALT=salt):
+            with sqlite3.connect(self.path) as db:before=list(db.iterdump())
+            status,headers,body=self.call('/api/login','POST',{'username':'operator_test','password':'admin'})
+            self.assertEqual(status,200);value=json.loads(body)
+            self.assertTrue(value['success']);self.assertEqual(value['redirect'],'/admin/')
+            self.assertNotIn('loginToken',value)
+            cookie=headers['Set-Cookie'].split(';')[0]
+            self.assertTrue(cookie.startswith(dashboard.COOKIE+'='))
+            self.assertEqual(self.call('/api/management/summary',cookie=cookie)[0],200)
+            self.assertEqual(self.call('/api/login','POST',{'username':'operator_test','password':'bad'})[0],401)
+            self.assertEqual(self.call('/api/login','POST',{'username':'operator_test','password':'admin'},origin='https://evil.invalid')[0],403)
+            self.assertFalse(json.loads(self.call('/api/register','POST',{'username':'operator_test','password':'secret123','confirmPassword':'secret123'})[2])['success'])
+            self.assertFalse(json.loads(self.call('/api/login','POST',{'username':'missing_player','password':'secret123'})[2])['success'])
+            with sqlite3.connect(self.path) as db:self.assertEqual(list(db.iterdump()),before)
+
+    def test_confirmed_deletion_revokes_login_preserves_progress_and_is_session_bound(self):
+        characters.initialize();admin_accounts.initialize()
+        store=Store();created=store.register('qa_delete_fixture','fixture-password','fixture-password')
+        self.assertTrue(created['success']);ident=created['profileId']
+        cookie,_=self.login()
+        def preview():
+            status,_,raw=self.call('/api/management/delete-preview','POST',{'username':'qa_delete_fixture'},cookie=cookie)
+            self.assertEqual(status,200,raw);return json.loads(raw)
+        with storage.connection() as db:before=db.execute('SELECT state FROM worlds WHERE profile_id=?',(ident,)).fetchone()[0]
+        prepared=preview();body=dict(prepared,password='operator-test-secret',confirmation='XOA qa_delete_fixture')
+        self.assertEqual(self.call('/api/management/delete','POST',body,cookie='bb_web_session='+created['cookie'])[0],401)
+        self.assertEqual(self.call('/api/management/delete','POST',body,cookie=cookie,origin='https://evil.invalid')[0],403)
+        self.assertEqual(self.call('/api/management/delete','POST',dict(body,password='wrong'),cookie=cookie)[0],403)
+        self.assertEqual(self.call('/api/management/delete','POST',dict(body,confirmation='XOA someone_else'),cookie=cookie)[0],400)
+        self.assertTrue(store.login('qa_delete_fixture','fixture-password')['success'])
+        cookie2,_=self.login()
+        self.assertEqual(self.call('/api/management/delete','POST',body,cookie=cookie2)[0],409)
+        self.assertEqual(self.call('/api/management/delete','POST',dict(body,previewToken='0.bad'),cookie=cookie)[0],409)
+        status,_,raw=self.call('/api/management/delete','POST',body,cookie=cookie)
+        self.assertEqual(status,200,raw)
+        self.assertEqual(self.call('/api/management/delete','POST',body,cookie=cookie)[0],200) # retry is idempotent
+        self.assertFalse(store.login('qa_delete_fixture','fixture-password')['success'])
+        self.assertIsNone(store.session_from_cookie(created['cookie']))
+        self.assertFalse(store.register('qa_delete_fixture','fixture-password','fixture-password')['success'])
+        with storage.connection() as db:
+            self.assertTrue(account_lifecycle.blocked(db,'qa_delete_fixture'))
+            self.assertEqual(db.execute('SELECT state FROM worlds WHERE profile_id=?',(ident,)).fetchone()[0],before)
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM sessions WHERE username=?',('qa_delete_fixture',)).fetchone()[0],0)
+        data=json.loads(self.call('/api/management/players?search=qa_delete_fixture',cookie=cookie)[2]);self.assertEqual(data['total'],0)
+        self.assertEqual(self.call('/api/management/players/'+str(ident),cookie=cookie)[0],404)
+        with storage.connection() as db:
+            total=sum(not account_lifecycle.blocked(db,r[0]) for r in db.execute('SELECT username FROM users'))
+        self.assertEqual(json.loads(self.call('/api/management/summary',cookie=cookie)[2])['total'],total)
+        self.assertEqual(self.call('/api/management/delete-preview','POST',{'username':'danchoi36'},cookie=cookie)[0],409)
+
     def test_assets_and_rate_limit_and_disabled_configuration(self):
         for path in dashboard.ASSETS:
             status,headers,_=self.call(path);self.assertEqual(status,200);self.assertIn("frame-ancestors 'none'",headers['Content-Security-Policy'])
