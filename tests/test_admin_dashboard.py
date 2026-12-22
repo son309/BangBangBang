@@ -78,8 +78,15 @@ class DashboardTests(unittest.TestCase):
         status,_,body=self.call('/api/management/players?search=danchoi36&limit=1',cookie=cookie)
         self.assertEqual(status,200);data=json.loads(body);self.assertEqual(len(data['accounts']),1)
         user=data['accounts'][0];self.assertEqual(user['username'],'danchoi36')
-        ident=user['profileId'];status,_,body=self.call('/api/management/players/'+str(ident),cookie=cookie)
+        ident=user['profileId']
+        with sqlite3.connect(self.path) as db:
+            raw=json.loads(db.execute('SELECT value FROM settings WHERE name=?',(f'profile:{ident}:cosmetic_shop_profile' if ident!=30000791 else 'cosmetic_shop_profile',)).fetchone()[0])['currency']
+        self.assertEqual(user['currency'],[raw[0],raw[2],raw[1]])
+        status,_,body=self.call('/api/management/players/'+str(ident),cookie=cookie)
         self.assertEqual(status,200);detail=json.loads(body);self.assertIn('tanks',detail);self.assertIn('pve',detail)
+        with sqlite3.connect(self.path) as db:
+            original=json.loads(db.execute('SELECT data FROM garage WHERE profile_id=? ORDER BY ordinal LIMIT 1',(ident,)).fetchone()[0])
+        self.assertEqual(detail['tanks'][0]['exp'],original['n_exp'])
         for key in ['pw','salt','password','cookie','loginToken','sessions','game_token']:self.assertNotIn(key,detail)
         self.assertEqual(self.call('/api/management/players?category=bad',cookie=cookie)[0],400)
         self.assertEqual(self.call('/api/management/players?search=%27%20OR%201=1--',cookie=cookie)[0],200)

@@ -92,7 +92,10 @@ def _category(username, seeds):
 def _wallet(db, ident):
     key=storage.setting_key('cosmetic_shop_profile',ident)
     r=db.execute('SELECT value FROM settings WHERE name=?',(key,)).fetchone()
-    return json.loads(r[0]).get('currency',[])[:3] if r else []
+    if not r:return []
+    raw=json.loads(r[0]).get('currency',[])
+    # Native order is cash / golden / silver; UI is Xu / Xu khoa / Bac.
+    return [raw[i] if len(raw)>i else 0 for i in (0,2,1)]
 
 
 def _account(db,row,seeds):
@@ -137,7 +140,9 @@ def _detail(db,ident,seeds):
     result['tanks']=[]
     for record, in db.execute('SELECT data FROM garage WHERE profile_id=? ORDER BY ordinal',(ident,)):
         tank=json.loads(record)
-        result['tanks'].append({k:tank.get(k) for k in ('tank_id','level','exp','war_count','battle_gains')})
+        item={k:tank.get(k) for k in ('tank_id','level','war_count','battle_gains')}
+        item['exp']=tank.get('n_exp',tank.get('exp'))
+        result['tanks'].append(item)
     r=db.execute('SELECT value FROM settings WHERE name=?',(storage.setting_key('pve_progress',ident),)).fetchone()
     progress=json.loads(r[0]) if r else {}
     result['pve']={k:progress.get(k,0) for k in ('clears','best_grade','pending')}
