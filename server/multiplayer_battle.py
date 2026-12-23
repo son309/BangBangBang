@@ -460,6 +460,16 @@ class BattleService:
             value=self._statuses.get(int(profile))
             return dict(value) if value is not None else None
 
+    def contains_account(self, profile):
+        """Include disconnected actors until their shared match is retired."""
+        with self._guard:
+            if self._thread is None:
+                return False
+        return self._call('contains_account', profile)
+
+    def _contains_account(self, profile):
+        return any(profile in match.states for match in self.matches.values())
+
     def _clear_mailbox(self,match,profile):
         with self._mail_lock:
             mail=match.mailboxes[profile]

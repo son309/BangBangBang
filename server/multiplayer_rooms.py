@@ -514,6 +514,24 @@ class RoomHub:
             self._leave(profile_id, room, str(reason))
             return self._public_room(self._rooms.get(room_id))
 
+    def forget_account(self, profile_id):
+        """After a committed purge, discard disconnected presence and caches."""
+        with self._guard:
+            self._cancel_rank(profile_id)
+            room = self._rooms.get(self._membership.get(profile_id))
+            if room is not None:
+                self._leave(profile_id, room, 'account_deleted')
+            self._peers.pop(profile_id, None)
+            for key, invite in list(self._invites.items()):
+                if profile_id in (invite['from_id'], invite['to_id']):
+                    del self._invites[key]
+            # Cached room replies/events can embed another player's full public
+            # identity. Force fresh snapshots rather than retaining those copies.
+            for peer in self._peers.values():
+                peer['events'].clear()
+                peer['requests'].clear()
+                peer['needs_resync'] = True
+
     def close_room(self, room_id, reason='closed'):
         """Trusted teardown; callers stop/settle any runtime before using it."""
         with self._guard:

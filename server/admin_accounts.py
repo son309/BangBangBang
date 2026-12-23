@@ -1,9 +1,4 @@
-"""Confirmed local account administration; passwords never enter receipts.
-
-Deletion is explicitly SOFT: credentials cannot authenticate, active admin/mail
-lists omit the account, and all game data/settlement receipts retain identity.
-Restore keeps the same username/profile.  It does not re-grant starter items.
-"""
+"""Confirmed account administration. Deletion physically removes player data."""
 import hashlib
 import hmac
 import json
@@ -20,9 +15,9 @@ from mail_rewards import RewardError
 
 REQUEST_ID = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 REVISION = re.compile(r'^[0-9a-f]{64}$')
-ACTIONS = {'create', 'password', 'delete', 'restore'}
+ACTIONS = {'create', 'password', 'delete'}
 LABELS = {'create': 'Tạo tài khoản', 'password': 'Đổi mật khẩu',
-          'delete': 'Xóa mềm (giữ dữ liệu)', 'restore': 'Khôi phục tài khoản'}
+          'delete': 'Xóa vĩnh viễn'}
 
 
 class AccountError(RewardError):
@@ -156,7 +151,7 @@ def _target(db, key, payload):
         if record is None and lifecycle.blocked(db, username):
             raise AccountError('account_deleted_name', 'Tên này thuộc tài khoản đã xóa mềm nhưng thiếu dữ liệu gốc. Chưa tạo đè tài khoản.')
         if record:
-            message = 'Tên này đã được xóa mềm. Chọn Khôi phục để dùng lại đúng dữ liệu cũ.' if record['deleted'] else 'Tên đăng nhập đã tồn tại.'
+            message = 'Tên này bị khóa theo cơ chế cũ. Xóa vĩnh viễn tài khoản trước khi dùng lại tên.' if record['deleted'] else 'Tên đăng nhập đã tồn tại.'
             raise AccountError('account_exists', message)
         return None
     if record is None:
@@ -171,10 +166,8 @@ def _conditions(db, payload, record, *, held=False):
     action = payload['action']
     if action == 'create':
         return
-    if action == 'restore' and not record['deleted']:
-        raise AccountError('account_not_deleted', 'Tài khoản này đang hoạt động; không cần khôi phục.')
-    if action != 'restore' and record['deleted']:
-        raise AccountError('account_deleted', 'Khôi phục tài khoản trước khi đổi mật khẩu.')
+    if action != 'delete' and record['deleted']:
+        raise AccountError('account_deleted', 'Tài khoản đã bị khóa theo cơ chế cũ; có thể xóa vĩnh viễn.')
     ident = record['profile_id']
     if ident is None:
         return
@@ -183,11 +176,6 @@ def _conditions(db, payload, record, *, held=False):
     world = record['world']
     if world.get('battle') or world.get('tank_selection') or record['arena']:
         raise AccountError('account_in_progress', 'Nhân vật còn trận hoặc chọn tank đang lưu. Vào game, kết thúc/rời trận về sảnh rồi đóng game.')
-    if action == 'delete':
-        if ident == storage.PROFILE_ID or record['username'] == 'danchoi36':
-            raise AccountError('account_legacy_protected', 'Không xóa tài khoản gốc dùng cho dữ liệu nền/migration. Vẫn có thể đổi mật khẩu khi đã đóng game.')
-        if lifecycle.has_table(db, 'guild_members') and db.execute('SELECT 1 FROM guild_members WHERE profile=?', (ident,)).fetchone():
-            raise AccountError('account_guild_member', 'Nhân vật còn trong Guild. Chuyển quyền trưởng nếu cần và rời Guild trong game trước khi xóa mềm.')
 
 
 def _operation(db, request_id):
@@ -212,6 +200,9 @@ def receipt(request_id):
 
 def preview(body, key):
     payload = canonical(body)
+    if payload['action'] == 'delete':
+        from account_purge import preview as purge_preview
+        return purge_preview(payload, key)
     digest = fingerprint(key, payload)
     username = payload.get('username') or payload['target']['username']
     with lifecycle.account_lock(username), storage.connection(write=True) as db:
@@ -226,11 +217,7 @@ def preview(body, key):
         _conditions(db, payload, record)
         account = _public(record, key) if record else dict(username=username, profile_id=None, name=None)
         summary = dict(action=payload['action'], label=LABELS[payload['action']], account=account,
-                       warnings=['Xóa mềm sẽ khóa đăng nhập và ẩn tài khoản khỏi danh sách hoạt động; toàn bộ đồ, nhân vật, thư và biên nhận được giữ để khôi phục.']
-                       if payload['action'] == 'delete' else
-                       ['Giữ nguyên tài khoản/nhân vật và dữ liệu cũ; không cấp lại vật phẩm khởi đầu.']
-                       if payload['action'] == 'restore' else
-                       ['Thu hồi các phiên web và mã đăng nhập game cũ; đăng nhập lại bằng mật khẩu mới.']
+                       warnings=['Thu hồi các phiên web và mã đăng nhập game cũ; đăng nhập lại bằng mật khẩu mới.']
                        if payload['action'] == 'password' else
                        ['Chỉ tạo tên đăng nhập và mật khẩu. Nhân vật được tạo theo thiết lập hiện có ở lần vào game đầu tiên; không buff thêm đồ.'])
         if prior is None:
@@ -261,6 +248,9 @@ def execute(body, key, proof_check):
     if not isinstance(body, dict) or set(body) - {'intent', 'preview_token', 'confirmation'} or not {'intent', 'preview_token'} <= set(body):
         raise AccountError('account_payload_invalid', 'Nội dung xác nhận tài khoản không hợp lệ.', status=400)
     payload = canonical(body['intent'])
+    if payload['action'] == 'delete':
+        from account_purge import execute as purge_execute
+        return purge_execute(body, payload, key, proof_check)
     digest = fingerprint(key, payload)
     username = payload.get('username') or payload['target']['username']
     lock = None
@@ -299,18 +289,12 @@ def execute(body, key, proof_check):
                 record = _target(db, key, payload)
                 _conditions(db, payload, record, held=True)
                 action = payload['action']
-                if action == 'delete' and body.get('confirmation') != 'XOA ' + username:
-                    raise AccountError('account_confirmation_required', 'Gõ đúng XOA và tên đăng nhập để xác nhận xóa mềm.', status=400)
                 if action == 'create':
                     salt = secrets.token_hex(8)
                     db.execute('INSERT INTO users VALUES(?,?,?,?)', (username, salt, hash_pw(payload['password'], salt), int(time.time())))
                 elif action == 'password':
                     salt = secrets.token_hex(8)
                     db.execute('UPDATE users SET salt=?,pw=? WHERE username=?', (salt, hash_pw(payload['password'], salt), username))
-                else:
-                    db.execute('INSERT INTO admin_account_deleted_v1 VALUES(?,?,?,?,?) ON CONFLICT(username) DO UPDATE SET '
-                               'profile_id=excluded.profile_id,deleted=excluded.deleted,changed_at=excluded.changed_at,request_id=excluded.request_id',
-                               (username, record['profile_id'], int(action == 'delete'), int(time.time()), payload['request_id']))
                 if action != 'create':
                     db.execute('DELETE FROM sessions WHERE username=?', (username,))
                     revoke = record['profile_id']
@@ -318,9 +302,7 @@ def execute(body, key, proof_check):
                 # is resolved by receipt; never repeat an action under a new ID.
                 result = dict(operation=action, account=_public(_record(db, username), key),
                               message={'create': 'Đã tạo tài khoản; đăng nhập game để tạo nhân vật.',
-                                       'password': 'Đã đổi mật khẩu và thu hồi phiên đăng nhập cũ.',
-                                       'delete': 'Đã xóa mềm: không thể đăng nhập, dữ liệu được giữ để khôi phục.',
-                                       'restore': 'Đã khôi phục đúng tài khoản và dữ liệu cũ; hãy đăng nhập lại.'}[action])
+                                       'password': 'Đã đổi mật khẩu và thu hồi phiên đăng nhập cũ.'}[action])
                 # The lock here belongs to this administrative transaction,
                 # not a live GATE connection. Do not persist a false online
                 # status in an otherwise immutable operation receipt.

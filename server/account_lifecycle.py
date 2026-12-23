@@ -40,9 +40,18 @@ def valid_user(db, username):
 
 def next_profile_id(db):
     greatest = max(storage.PROFILE_ID, int(db.execute('SELECT COALESCE(MAX(profile_id),0) FROM worlds').fetchone()[0]))
+    # DELETE must not make the last player's ID reusable: old packets/links
+    # must never address a newly registered account with that same ID.
+    row = db.direct("SHOW TABLE STATUS LIKE 'worlds'").fetchone()
+    greatest = max(greatest, int(row['Auto_increment'] or 1) - 1)
+    sequence = db.execute('SELECT value FROM settings WHERE name=?', ('account_profile_sequence_v1',)).fetchone()
+    if sequence:
+        greatest = max(greatest, int(sequence[0]))
     if has_table(db, 'admin_account_deleted_v1'):
         greatest = max(greatest, int(db.execute(
             'SELECT COALESCE(MAX(profile_id),0) FROM admin_account_deleted_v1').fetchone()[0]))
     if greatest >= 0xffffffff:
         raise ValueError('Đã đạt giới hạn mã nhân vật; chưa tạo nhân vật mới.')
+    db.execute('INSERT INTO settings(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value',
+               ('account_profile_sequence_v1', str(greatest + 1)))
     return greatest + 1

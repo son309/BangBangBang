@@ -16,7 +16,7 @@ async function load(){
   const [summary,data]=await Promise.all([api('summary'),api('players?'+query)]);
   $('total').textContent=number(summary.total);$('characters').textContent=number(summary.withCharacter);$('seeds').textContent=number(summary.categories.seed);$('tests').textContent=number(summary.categories.test);$('updated').textContent='Cập nhật: '+date(summary.generatedAt);
   page=data.page;const rows=[];
-  for(const account of data.accounts){const row=node('tr');cell(row,account.username);const tag=node('td');tag.append(node('span',groups[account.category],'tag'));row.append(tag);cell(row,account.level??'Chưa tạo');cell(row,number(account.tankCount));cell(row,account.currency.length?account.currency.map(number).join(' / '):'—');cell(row,date(account.created));const action=node('td'),button=node('button','Xem chi tiết');button.type='button';button.disabled=!account.profileId;button.onclick=()=>detail(account.profileId);action.append(button);const remove=node('button','Xóa tài khoản','danger');remove.type='button';remove.onclick=()=>prepareDelete(account.username);action.append(remove);row.append(action);rows.push(row);}
+  for(const account of data.accounts){const row=node('tr');cell(row,account.username);const tag=node('td');tag.append(node('span',groups[account.category],'tag'));row.append(tag);cell(row,account.level??'Chưa tạo');cell(row,number(account.tankCount));cell(row,account.currency.length?account.currency.map(number).join(' / '):'—');cell(row,date(account.created));const action=node('td'),button=node('button','Xem chi tiết');button.type='button';button.disabled=!account.profileId;button.onclick=()=>detail(account.profileId);action.append(button);const remove=node('button','Xóa vĩnh viễn tài khoản','danger');remove.type='button';remove.onclick=()=>prepareDelete(account.username);action.append(remove);row.append(action);rows.push(row);}
   $('accounts').replaceChildren(...rows);$('empty').hidden=data.total>0;$('page-label').textContent=`${number(data.total)} tài khoản · Trang ${data.page}/${data.pages}`;$('prev').disabled=page<=1;$('next').disabled=page>=data.pages;status();
  }catch(error){status(error.message,true);}finally{busy=false;$('refresh').disabled=false;}
 }
@@ -33,7 +33,7 @@ async function detail(id){
 }
 let pendingDelete=null;
 async function prepareDelete(username){
- try{pendingDelete=await api('delete-preview',{username});$('delete-title').textContent='Xóa tài khoản '+username;$('delete-warning').textContent=pendingDelete.warnings.join(' ');$('delete-instruction').textContent='Nhập chính xác: XOA '+username;$('delete-confirm').value='';$('delete-password').value='';$('delete-error').textContent='';$('delete-dialog').showModal();$('delete-confirm').focus();}
+ try{pendingDelete=await api('delete-preview',{username});$('delete-title').textContent='Xóa vĩnh viễn tài khoản '+username;$('delete-warning').textContent=pendingDelete.warnings.join(' ');$('delete-instruction').textContent='Nhập chính xác: XOA '+username;$('delete-confirm').value='';$('delete-password').value='';$('delete-error').textContent='';$('delete-dialog').showModal();$('delete-confirm').focus();}
  catch(error){status(error.message,true);}
 }
 $('cancel-delete').onclick=()=>{$('delete-dialog').close();pendingDelete=null;$('delete-password').value='';};

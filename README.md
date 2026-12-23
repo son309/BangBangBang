@@ -30,20 +30,9 @@ Giữ các thư mục này nằm cạnh nhau. Không đổi tên hoặc xóa cá
 3. Trình duyệt mặc định sẽ mở hai trang: **game** và **web buff**.
 4. Trong trang game, nhập tài khoản rồi bấm **Đăng nhập & vào sảnh**.
 
-Tài khoản có sẵn để bắt đầu:
-
-| Mục | Giá trị |
-|---|---|
-| Tài khoản | `html5_m5_xayda` |
-| Mật khẩu | `nxAZXXe5MzepFg` |
-
-Đây là dữ liệu mẫu đi kèm. Nếu muốn dùng tài khoản riêng, tạo tài khoản trong web buff theo mục 5.
-
-Game thường mở tại `http://127.0.0.1:19083/html5/`. Khi cổng đó đang được dùng, chương trình tự chọn cổng khác và mở đúng địa chỉ. Hãy dùng địa chỉ hiện trong cửa sổ server, không cố truy cập cổng cũ.
-
-Nếu trình duyệt không tự mở, sao chép địa chỉ **Game** trong cửa sổ server vào thanh địa chỉ trình duyệt. Nhấp BAT lần nữa khi cùng bản game đã chạy sẽ mở lại hai trang, không cần mở thêm một server.
-
-`127.0.0.1` là máy đang chạy game. Gói này mặc định dùng trên một máy; gửi địa chỉ đó cho người khác sẽ không giúp họ vào server của bạn. Xem mục 9 về giới hạn LAN hiện tại.
+Database mới không có tài khoản mẫu. Hãy đăng ký tài khoản riêng trong game
+hoặc dùng công cụ thiết lập local theo [MYSQL.md](MYSQL.md). Không lưu mật khẩu
+đăng nhập thật trong tài liệu hoặc GitHub.
 
 ## 4. Bắt đầu chơi
 
@@ -60,7 +49,7 @@ Nếu trình duyệt không tự mở, sao chép địa chỉ **Game** trong c�
 | Bắn thường | Chuột trái |
 | Kỹ năng | Xem phím ngay trên ô kỹ năng; thường là E, Space, R và Q tùy tank |
 
-Mỗi tank có kỹ năng khác nhau. Xem biểu tượng, mô tả và thời gian hồi trong game. Có thể chỉnh phím và cách dùng kỹ năng trong phần cài đặt; tài khoản mẫu có thể đã lưu lựa chọn riêng. Nếu đang nhập chat hoặc ô chữ, đưa thao tác trở lại vùng trận trước khi điều khiển tank.
+Mỗi tank có kỹ năng khác nhau. Xem biểu tượng, mô tả và thời gian hồi trong game. Có thể chỉnh phím và cách dùng kỹ năng trong phần cài đặt; mỗi tài khoản lưu lựa chọn riêng. Nếu đang nhập chat hoặc ô chữ, đưa thao tác trở lại vùng trận trước khi điều khiển tank.
 
 Khi túi đầy, vào **Túi đồ → Vật phẩm hoặc Nguyên liệu**, chọn món không cần rồi bấm **Bán**. Chọn số lượng hoặc **Chọn cả chồng**, bấm **Xem trước tại máy chủ**, kiểm tra rồi **Xác nhận bán**. Bấm **Hủy** để giữ nguyên đồ. Muốn giải phóng một ô phải bán hết chồng đồ trong ô đó; bán bớt số lượng chưa làm trống ô. Mỗi đơn vị bán được 1 Xu vàng. Đồ khóa, đang dùng hoặc có thời hạn chưa hỗ trợ bán.
 
@@ -160,10 +149,19 @@ Chọn **Chưa có tài khoản? Đăng ký**, nhập tên tài khoản, mật k
 
 Bản Railway dùng service MySQL riêng qua mạng nội bộ. Các bản database cũ đã được loại bỏ sau khi xác nhận chuyển đổi. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
 
-## Trang quản trị chỉ đọc
+## Trang quản trị tài khoản
 
-Mở `/admin/` trên link game. Quản trị viên đăng nhập bằng thông tin riêng của server, không dùng phiên người chơi. Trang có tổng tài khoản, tìm kiếm/phân trang, phân loại dữ liệu mẫu và tiền tố `qa_`, cùng chi tiết tank, tiền, kho và tiến trình PvE. Trang không cung cấp sửa/xóa tài khoản hoặc SQL tùy ý.
+Mở `/admin/` trên link game. Quản trị viên đăng nhập bằng thông tin riêng của server, không dùng phiên người chơi. Trang có tổng tài khoản, tìm kiếm/phân trang, phân loại dữ liệu mẫu và tiền tố `qa_`, cùng chi tiết tank, tiền, kho và tiến trình PvE. Admin có thể xóa vĩnh viễn tài khoản sau khi nhập lại mật khẩu quản trị và gõ đúng `XOA tên_đăng_nhập`. Nhân vật phải đóng game và kết thúc trận trước khi xóa. Không có chức năng khôi phục hoặc SQL tùy ý.
 
-Cấu hình riêng trên Railway: `BB_DASHBOARD_USERNAME`, `BB_DASHBOARD_PASSWORD_SALT`, `BB_DASHBOARD_PASSWORD_HASH`. Hash dùng định dạng PBKDF2 của `auth_store.new_password_hash`; không đưa mật khẩu hoặc biến môi trường vào GitHub. Thiếu cấu hình thì đăng nhập quản trị bị vô hiệu hóa. Phiên quản trị có thời hạn 30 phút, cookie riêng, giới hạn thử sai và được xóa khi server khởi động lại. Database được truy cập ở chế độ chỉ đọc.
+Cấu hình riêng trên Railway: `BB_DASHBOARD_USERNAME`, `BB_DASHBOARD_PASSWORD_SALT`, `BB_DASHBOARD_PASSWORD_HASH`. Hash dùng định dạng PBKDF2 của `auth_store.new_password_hash`; không đưa mật khẩu hoặc biến môi trường vào GitHub. Thiếu cấu hình thì đăng nhập quản trị bị vô hiệu hóa. Phiên quản trị có thời hạn 30 phút, cookie riêng, giới hạn thử sai và được xóa khi server khởi động lại. Các API xem dữ liệu dùng kết nối chỉ đọc; thao tác xóa dùng một giao dịch MySQL riêng.
 
 Sites gateway cần cho phép chính xác `/admin/` và hai asset của trang; các API quản trị local cũ vẫn bị chặn. Chạy kiểm tra với `python3 -m unittest discover -s tests -p 'test_*.py' -v`.
+
+Xóa tài khoản loại bỏ bản ghi đăng nhập, phiên, nhân vật, tank, kho, tiền,
+thư, tiến trình, bảng xếp hạng, lịch sử và biên nhận quản trị liên quan.
+Không ghi tài khoản đã xóa vào bảng lưu trữ hoặc bản sao mới. Guild còn
+thành viên sẽ chuyển quyền trưởng; tên đăng nhập được dùng lại với mã nhân
+vật mới. Khi có lỗi, toàn bộ giao dịch được rollback. Xác nhận xóa được ký
+và giới hạn thời gian, không lưu bản xem trước hay biên nhận xóa vào database.
+Chức năng này xóa dữ liệu trong database hoạt động; các bản sao lưu hạ tầng
+đã tồn tại từ trước có vòng đời riêng và không bị xóa bởi thao tác tài khoản.

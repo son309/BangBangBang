@@ -117,7 +117,7 @@ class DashboardTests(unittest.TestCase):
             self.assertFalse(json.loads(self.call('/api/login','POST',{'username':'missing_player','password':'secret123'})[2])['success'])
             with storage.connection() as db:self.assertEqual(dump(db),before)
 
-    def test_confirmed_deletion_revokes_login_preserves_progress_and_is_session_bound(self):
+    def test_permanent_deletion_removes_progress_and_is_session_bound(self):
         characters.initialize();admin_accounts.initialize()
         store=Store();created=store.register('qa_delete_fixture','fixture-password','fixture-password')
         self.assertTrue(created['success']);ident=created['profileId']
@@ -140,10 +140,12 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.call('/api/management/delete','POST',body,cookie=cookie)[0],200) # retry is idempotent
         self.assertFalse(store.login('qa_delete_fixture','fixture-password')['success'])
         self.assertIsNone(store.session_from_cookie(created['cookie']))
-        self.assertFalse(store.register('qa_delete_fixture','fixture-password','fixture-password')['success'])
+
         with storage.connection() as db:
-            self.assertTrue(account_lifecycle.blocked(db,'qa_delete_fixture'))
-            self.assertEqual(db.execute('SELECT state FROM worlds WHERE profile_id=?',(ident,)).fetchone()[0],before)
+            self.assertFalse(account_lifecycle.blocked(db,'qa_delete_fixture'))
+            self.assertIsNone(db.execute('SELECT 1 FROM users WHERE username=?',('qa_delete_fixture',)).fetchone())
+            self.assertIsNone(db.execute('SELECT state FROM worlds WHERE profile_id=?',(ident,)).fetchone())
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM admin_account_operations_v1 WHERE request_id=?',(prepared['intent']['request_id'],)).fetchone()[0],0)
             self.assertEqual(db.execute('SELECT COUNT(*) FROM sessions WHERE username=?',('qa_delete_fixture',)).fetchone()[0],0)
         data=json.loads(self.call('/api/management/players?search=qa_delete_fixture',cookie=cookie)[2]);self.assertEqual(data['total'],0)
         self.assertEqual(self.call('/api/management/players/'+str(ident),cookie=cookie)[0],404)

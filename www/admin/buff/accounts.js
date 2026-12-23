@@ -2,7 +2,7 @@
 // live only in the current form/memory; pending storage is a strict public ID.
 const $=id=>document.getElementById(id);
 const STORE='bangbang.m31.pending-account.v1';
-const LABELS={create:'Tạo tài khoản',password:'Đổi mật khẩu',delete:'Xóa mềm (giữ dữ liệu)',restore:'Khôi phục tài khoản'};
+const LABELS={create:'Tạo tài khoản',password:'Đổi mật khẩu',delete:'Xóa vĩnh viễn'};
 const state={authenticated:false,selected:null,pending:null,payload:null,proof:null,busy:false,storageFault:false,offset:0,total:0,epoch:0,generation:0};
 let core=null;
 const node=(tag,text,className)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el;};
@@ -44,7 +44,7 @@ function formMode(){
   sync();
 }
 function newAccount(){if(blocked())return;state.selected=null;$('account-action').value='create';$('account-username').value='';wipeSecrets();formMode();}
-function selectAccount(row){if(blocked())return;state.selected={...row};wipeSecrets();$('account-action').value=row.deleted?'restore':'password';formMode();}
+function selectAccount(row){if(blocked())return;state.selected={...row};wipeSecrets();$('account-action').value=row.deleted?'delete':'password';formMode();}
 async function loadAccounts(reset=false){
   if(!state.authenticated||!core)return;if(reset)state.offset=0;const epoch=++state.epoch,generation=state.generation,offset=state.offset;
   $('account-results').replaceChildren(node('p','Đang đọc tài khoản…','empty'));
@@ -111,6 +111,7 @@ async function resolve(cancel=false){
   try{const request_id=state.pending.request_id,reply=cancel?await core.api('accounts/cancel',{method:'POST',body:{request_id}}):await core.api(`accounts/receipt?${new URLSearchParams({request_id})}`);
     if(reply.request_id!==request_id)throw new Error('Biên nhận không khớp mã thao tác.');
     if(['completed','cancelled'].includes(reply.status)){await finish(reply);return;}
+    if(reply.status==='unknown'&&state.pending.action==='delete'){clearPending();renderPending();state.selected=null;await loadAccounts();message('Không lưu biên nhận xóa. Danh sách đã được tải lại; kiểm tra tài khoản tại đây.');return;}
     if(!['prepared','unknown'].includes(reply.status))throw new Error('Trạng thái biên nhận không hợp lệ.');
     message(reply.status==='prepared'?'Server có yêu cầu đã kiểm tra, chưa xác nhận hoàn tất. Có thể xác nhận ở phần bên dưới nếu vẫn còn phiên xem trước, hoặc hủy rồi nhập lại.':'Chưa tìm thấy biên nhận. Không gửi lại dưới mã mới: bấm Hủy thao tác chưa thực hiện để khóa cả yêu cầu đến muộn.');
   }catch(error){message(error.message,true);}finally{state.busy=false;renderPending();}
