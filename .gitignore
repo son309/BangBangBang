@@ -21,3 +21,7 @@ __pycache__/
 /protocol_*.json
 /data/*test*.sqlite3
 **/provenance/
+.env
+.env.local
+/data/*before-mysql*.sqlite3
+/data/mysql-backup*

@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import platform
 import socket
-import sqlite3
 import sys
 import threading
 import time
@@ -80,17 +79,18 @@ def main():
         raise RuntimeError('Gói portable này dành cho Windows 64-bit.')
     if sys.version_info[:3] != (3, 13, 15):
         raise RuntimeError('Hãy chạy Choi_Ngay.bat để dùng đúng Python đi kèm.')
-    database = args.database.resolve()
-    if not database.is_file():
-        raise RuntimeError('Thiếu database mẫu. Giải nén đầy đủ gói game; không tự tạo hoặc ghi đè save.')
-    os.environ['BB_DATABASE'] = str(database)
+    os.environ['BB_SQLITE_IMPORT_SOURCE'] = str(args.database.resolve())
+    from mysql_store import configured_url
+    configured_url()
     os.environ['BB_ACCELERATION'] = 'auto'
     from cpp_backend import initialize, status
     initialize()
     if args.check:
-        with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as db:
-            if db.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
-                raise RuntimeError('Database không vượt qua kiểm tra toàn vẹn.')
+        from storage_import import initialize as initialize_database
+        initialize_database()
+        import storage
+        with storage.connection() as db:
+            db.execute('SELECT 1').fetchone()
         print(json.dumps({'python': platform.python_version(), 'database': 'ok', 'combat': status()}, ensure_ascii=False))
         return 0
     args.state_dir = args.state_dir.resolve()

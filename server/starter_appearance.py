@@ -41,7 +41,7 @@ def _json(value):
 
 def plan(db, *, now=None):
     """Read only, using the caller's single SQLite snapshot and exact native data."""
-    if db.execute('PRAGMA user_version').fetchone()[0] != storage.SCHEMA_VERSION:
+    if db.execute('SELECT version FROM _bb_schema WHERE id=1').fetchone()[0] != storage.SCHEMA_VERSION:
         raise ValueError('Unsupported SQLite schema')
     shop = _read(db, 'cosmetic_shop_catalog')
     row = shop.get(str(ASH))

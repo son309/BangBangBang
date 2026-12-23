@@ -23,7 +23,7 @@ def account_lock(username, path=None):
 
 
 def has_table(db, name):
-    return db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+    return db.has_table(name)
 
 
 def blocked(db, username):

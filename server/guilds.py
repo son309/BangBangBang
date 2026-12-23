@@ -6,7 +6,7 @@ Boss/war, daily gifts, upkeep and automatic leader replacement are deferred.
 from datetime import datetime
 from functools import lru_cache
 import json
-import sqlite3
+import mysql_store as database_errors
 import struct
 import time
 import uuid

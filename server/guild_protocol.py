@@ -1,7 +1,7 @@
 """Native Guild packets, HTTP views and delivery to authenticated online peers."""
 import json
 import queue
-import sqlite3
+import mysql_store as database_errors
 import struct
 import threading
 import time
@@ -142,9 +142,9 @@ def apply(state, mid, payload, db):
         for ident, packets in results.items():
             if ident != storage.profile_id(): deliver(ident, packets)
         return results[storage.profile_id()], None
-    except (ValueError, UnicodeError, struct.error, sqlite3.IntegrityError) as exc:
+    except (ValueError, UnicodeError, struct.error, database_errors.IntegrityError) as exc:
         db.rollback()
-        message = ('Tên Guild/đội đã có người sử dụng.' if isinstance(exc, sqlite3.IntegrityError)
+        message = ('Tên Guild/đội đã có người sử dụng.' if isinstance(exc, database_errors.IntegrityError)
                    else str(exc) if isinstance(exc, ValueError) and not isinstance(exc, UnicodeError)
                    else 'Yêu cầu Guild không hợp lệ.')
         return [tip(mid, message)], message

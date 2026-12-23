@@ -14,7 +14,7 @@ import logging
 import queue
 import re
 import struct
-import sqlite3
+import mysql_store as database_errors
 import threading
 import time
 import unicodedata
@@ -93,50 +93,14 @@ def _initialize_receipts(db):
     rollback does not restore deleted letters: an old M35 retry for a removed
     letter hits the retained UNIQUE receipt and rolls back without a new gift.
     """
-    existing = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='offline_mail_send_v1'").fetchone()
-    modern = False
-    if existing:
-        columns = {r['name']: r for r in db.execute('PRAGMA table_info(offline_mail_send_v1)')}
-        modern = 'deleted_at' in columns
-        if (modern and columns['profile_id']['dflt_value'] == '0' and
-                columns['recipient']['dflt_value'] == "'{}'"):
-            _receipt_metadata_trigger(db)
-            return
-        db.execute('ALTER TABLE offline_mail_send_v1 RENAME TO offline_mail_send_m35')
-    db.execute('CREATE TABLE offline_mail_send_v1 ('
-               'request_id TEXT PRIMARY KEY,payload_hash TEXT NOT NULL,'
-               'mail_id TEXT NOT NULL UNIQUE,created_at INTEGER NOT NULL,'
-               "profile_id INTEGER NOT NULL DEFAULT 0,recipient TEXT NOT NULL DEFAULT '{}',"
-               'claimed_at INTEGER,deleted_at INTEGER)')
-    if existing:
-        if modern:
-            db.execute('INSERT INTO offline_mail_send_v1 '
-                       '(request_id,payload_hash,mail_id,created_at,profile_id,recipient,claimed_at,deleted_at) '
-                       'SELECT request_id,payload_hash,mail_id,created_at,profile_id,recipient,claimed_at,deleted_at '
-                       'FROM offline_mail_send_m35')
-        else:
-            db.execute('INSERT INTO offline_mail_send_v1 '
-                       '(request_id,payload_hash,mail_id,created_at,profile_id,recipient,claimed_at) '
-                       'SELECT r.request_id,r.payload_hash,r.mail_id,r.created_at,m.profile_id,m.recipient,m.claimed_at '
-                       'FROM offline_mail_send_m35 r JOIN offline_mail_v1 m ON m.id=r.mail_id')
-        old_count = db.execute('SELECT COUNT(*) FROM offline_mail_send_m35').fetchone()[0]
-        if db.execute('SELECT COUNT(*) FROM offline_mail_send_v1').fetchone()[0] != old_count:
-            raise RuntimeError('Mail receipt migration found an orphan; no mail was changed')
-        db.execute('DROP TABLE offline_mail_send_m35')
-    _receipt_metadata_trigger(db)
+    # Schema and metadata trigger are installed and verified before serving.
+    if not db.has_table('offline_mail_send_v1'):
+        raise RuntimeError('Missing mail receipt schema; run MySQL migration')
 
 
 def _receipt_metadata_trigger(db):
-    # A missing live letter yields NULL and fails the NOT NULL constraint;
-    # defaults are never left behind as an ambiguous/orphan receipt. M36 also
-    # uses the trigger, so both old and new writers get identical identity.
-    db.execute('CREATE TRIGGER IF NOT EXISTS offline_mail_send_v1_metadata '
-               'AFTER INSERT ON offline_mail_send_v1 BEGIN '
-               'UPDATE offline_mail_send_v1 SET '
-               'profile_id=(SELECT profile_id FROM offline_mail_v1 WHERE id=NEW.mail_id),'
-               'recipient=(SELECT recipient FROM offline_mail_v1 WHERE id=NEW.mail_id),'
-               'claimed_at=(SELECT claimed_at FROM offline_mail_v1 WHERE id=NEW.mail_id) '
-               'WHERE request_id=NEW.request_id; END')
+    from mysql_migrate import metadata_trigger
+    metadata_trigger(db)
 
 
 def _delete_rows(db, values, now=None):
@@ -201,7 +165,7 @@ def _start_maintenance():
             while not tick.wait(CLEANUP_INTERVAL_SECONDS):
                 try:
                     sweep_once(path)
-                except (sqlite3.Error, RuntimeError):
+                except (database_errors.Error, RuntimeError):
                     _log.warning('Mailbox cleanup deferred; retrying on the next sweep')
         _maintenance = threading.Thread(target=run, name='mailbox-cleanup', daemon=True)
         _maintenance.start()

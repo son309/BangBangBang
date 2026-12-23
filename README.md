@@ -1,3 +1,7 @@
+## Cập nhật MySQL
+
+Bản hiện tại dùng **MySQL cho toàn bộ dữ liệu runtime**: tài khoản, phiên đăng nhập, nhân vật, kho đồ, tank, Guild, rank, thư, sự kiện và các bảng cấu hình. Xem [MYSQL.md](MYSQL.md) để cài local, chuyển dữ liệu và sao lưu. File SQLite trong repo chỉ là nguồn nhập ban đầu; sau khi nhập thành công, thay file đó không thay đổi dữ liệu MySQL.
+
 # BangBang HTML5 — Hướng dẫn cài và chơi
 
 Bản chạy trên máy cá nhân, có sẵn server, dữ liệu game và Python đi kèm. Chỉ cần giải nén đầy đủ rồi mở **Choi_Ngay.bat**.
@@ -106,9 +110,9 @@ Khi báo lỗi, ghi rõ thao tác, chế độ/map/tank, điều mong đợi và
 
 Chỉ đóng tab trình duyệt thì server vẫn còn chạy. Muốn chơi lại, mở `Choi_Ngay.bat` như bình thường.
 
-Tài khoản, túi đồ và tiến độ được lưu trong **data/bangbang.sqlite3**. Đây là database thật, không phải file log; không xóa nó để dọn dung lượng.
+Tài khoản, túi đồ và tiến độ hiện được lưu trong **MySQL** qua `BB_MYSQL_URL`. `data/bangbang.sqlite3` được giữ làm nguồn nhập một lần cho bản local mới.
 
-Để sao lưu: dừng server, sao chép **toàn bộ thư mục `data`** ra một nơi riêng. Không chép đè dữ liệu mẫu lên thư mục `data` đang chơi. Không tự xóa các file `bangbang.sqlite3-wal` hoặc `bangbang.sqlite3-shm` khi server còn chạy.
+Để sao lưu dữ liệu đang chơi, dùng `mysqldump --single-transaction --routines --triggers` hoặc bản sao lưu volume MySQL. Sao chép thư mục `data` không sao lưu được dữ liệu MySQL hiện tại.
 
 ## 8. Lỗi thường gặp
 
@@ -154,7 +158,7 @@ Gói gồm mã nguồn chạy game, database mẫu, tài nguyên và Python 3.13
 
 Chọn **Chưa có tài khoản? Đăng ký**, nhập tên tài khoản, mật khẩu và xác nhận mật khẩu. Đăng ký thành công sẽ tự vào sảnh. Đăng nhập không tự tạo tài khoản nữa. Mỗi tài khoản có mã nhân vật riêng, kho tank/vật phẩm, tiền, thiết lập và tiến trình PvE riêng trong SQLite. Mẫu khởi đầu có thể giống nhau nhưng các thay đổi sau đó được lưu độc lập. Tài khoản đã tạo trước bản đăng ký vẫn đăng nhập và giữ tiến trình cũ.
 
-Bản Railway lưu SQLite tại `/persist/bangbang.sqlite3` trên volume. Không xóa hoặc ghi đè volume khi cập nhật game. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
+Bản Railway dùng service MySQL riêng qua mạng nội bộ. `/persist/bangbang.sqlite3` và `bangbang-before-mysql.sqlite3` là nguồn chuyển đổi/bản khôi phục được giữ lại; không xóa volume cũ trước khi xác nhận đầy đủ dữ liệu. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
 
 ## Trang quản trị chỉ đọc
 

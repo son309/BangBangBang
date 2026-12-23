@@ -22,6 +22,7 @@ import characters
 import storage
 import account_lifecycle
 import admin_accounts
+from mysql_support import MySQLFixture,dump
 
 class QuietHandler(app.Handler):
     def log_request(self,*args):pass
@@ -30,11 +31,10 @@ class QuietHandler(app.Handler):
 class DashboardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp=tempfile.TemporaryDirectory();cls.path=Path(cls.temp.name)/'live.sqlite3'
-        a,b=sqlite3.connect(ROOT/'data/bangbang.sqlite3'),sqlite3.connect(cls.path);a.backup(b);a.close();b.close()
+        cls.fixture=MySQLFixture()
         cls.original={k:os.environ.get(k) for k in ('BB_DATABASE','BB_DASHBOARD_USERNAME','BB_DASHBOARD_PASSWORD_SALT','BB_DASHBOARD_PASSWORD_HASH','BB_PUBLIC_ORIGIN')}
         salt=secrets.token_hex(16)
-        os.environ.update(BB_DATABASE=str(cls.path),BB_DASHBOARD_USERNAME='operator_test',BB_DASHBOARD_PASSWORD_SALT=salt,
+        os.environ.update(BB_DASHBOARD_USERNAME='operator_test',BB_DASHBOARD_PASSWORD_SALT=salt,
                           BB_DASHBOARD_PASSWORD_HASH=new_password_hash('operator-test-secret',salt))
         cls.server=app.Server(('127.0.0.1',0),QuietHandler);cls.host='127.0.0.1:'+str(cls.server.server_port)
         os.environ['BB_PUBLIC_ORIGIN']='http://'+cls.host
@@ -45,7 +45,7 @@ class DashboardTests(unittest.TestCase):
         for k,v in cls.original.items():
             if v is None:os.environ.pop(k,None)
             else:os.environ[k]=v
-        cls.temp.cleanup()
+        cls.fixture.close()
     def setUp(self):
         dashboard._sessions.clear();dashboard._failures.clear()
     def call(self,path,method='GET',data=None,cookie='',origin=None):
@@ -76,21 +76,21 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.call('/api/management/session',cookie=cookie)[0],401)
     def test_readonly_counts_search_pages_details_and_no_secrets(self):
         cookie,_=self.login()
-        with sqlite3.connect(self.path) as db:
+        with storage.connection() as db:
             expected=sum(not account_lifecycle.blocked(db,r[0]) for r in db.execute('SELECT username FROM users'))
-            before=list(db.iterdump())
+            before=dump(db)
         status,_,body=self.call('/api/management/summary',cookie=cookie);self.assertEqual(status,200)
         self.assertEqual(json.loads(body)['total'],expected)
         status,_,body=self.call('/api/management/players?search=danchoi36&limit=1',cookie=cookie)
         self.assertEqual(status,200);data=json.loads(body);self.assertEqual(len(data['accounts']),1)
         user=data['accounts'][0];self.assertEqual(user['username'],'danchoi36')
         ident=user['profileId']
-        with sqlite3.connect(self.path) as db:
+        with storage.connection() as db:
             raw=json.loads(db.execute('SELECT value FROM settings WHERE name=?',(f'profile:{ident}:cosmetic_shop_profile' if ident!=30000791 else 'cosmetic_shop_profile',)).fetchone()[0])['currency']
         self.assertEqual(user['currency'],[raw[0],raw[2],raw[1]])
         status,_,body=self.call('/api/management/players/'+str(ident),cookie=cookie)
         self.assertEqual(status,200);detail=json.loads(body);self.assertIn('tanks',detail);self.assertIn('pve',detail)
-        with sqlite3.connect(self.path) as db:
+        with storage.connection() as db:
             original=json.loads(db.execute('SELECT data FROM garage WHERE profile_id=? ORDER BY ordinal LIMIT 1',(ident,)).fetchone()[0])
         self.assertEqual(detail['tanks'][0]['exp'],original['n_exp'])
         for key in ['pw','salt','password','cookie','loginToken','sessions','game_token']:self.assertNotIn(key,detail)
@@ -98,11 +98,11 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.call('/api/management/players?search=%27%20OR%201=1--',cookie=cookie)[0],200)
         self.assertEqual(self.call('/api/management/players/0',cookie=cookie)[0],404)
         self.assertEqual(self.call('/api/management/delete','POST',{},cookie=cookie)[0],400)
-        with sqlite3.connect(self.path) as db:self.assertEqual(list(db.iterdump()),before)
+        with storage.connection() as db:self.assertEqual(dump(db),before)
     def test_game_entry_redirects_admin_without_creating_player_session(self):
         salt=secrets.token_hex(16)
         with patch.dict(os.environ,BB_DASHBOARD_PASSWORD_HASH=new_password_hash('admin',salt),BB_DASHBOARD_PASSWORD_SALT=salt):
-            with sqlite3.connect(self.path) as db:before=list(db.iterdump())
+            with storage.connection() as db:before=dump(db)
             status,headers,body=self.call('/api/login','POST',{'username':'operator_test','password':'admin'})
             self.assertEqual(status,200);value=json.loads(body)
             self.assertTrue(value['success']);self.assertEqual(value['redirect'],'/admin/')
@@ -114,7 +114,7 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(self.call('/api/login','POST',{'username':'operator_test','password':'admin'},origin='https://evil.invalid')[0],403)
             self.assertFalse(json.loads(self.call('/api/register','POST',{'username':'operator_test','password':'secret123','confirmPassword':'secret123'})[2])['success'])
             self.assertFalse(json.loads(self.call('/api/login','POST',{'username':'missing_player','password':'secret123'})[2])['success'])
-            with sqlite3.connect(self.path) as db:self.assertEqual(list(db.iterdump()),before)
+            with storage.connection() as db:self.assertEqual(dump(db),before)
 
     def test_confirmed_deletion_revokes_login_preserves_progress_and_is_session_bound(self):
         characters.initialize();admin_accounts.initialize()

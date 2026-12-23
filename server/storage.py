@@ -1,9 +1,8 @@
-"""SQLite persistence. Legacy files are import sources, never runtime fallbacks."""
+"""MySQL game persistence. SQLite files are migration sources only."""
 from __future__ import annotations
 
 import json
 import os
-import sqlite3
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -50,31 +49,23 @@ def _resolved_database(path, base):
 
 
 def database_path():
-    path = os.environ.get('BB_DATABASE', str(DEFAULT_DATABASE))
-    # Buff/stat cache hits must not perform Windows filesystem IO. Keep env/CWD
-    # in the key so private test databases and relative paths remain isolated.
-    return _resolved_database(path, '' if os.path.isabs(path) else os.getcwd())
+    from mysql_store import identity
+    return identity()
 
 
 @contextmanager
 def connection(path=None, *, write=False):
-    target = Path(path).resolve() if path is not None else database_path()
-    db = sqlite3.connect(target.as_uri() + '?mode=rw', uri=True, timeout=10)
-    db.row_factory = sqlite3.Row
+    from mysql_store import Connection
+    if path is not None and str(path) != database_path():
+        raise ValueError('SQLite runtime paths are no longer supported; configure BB_MYSQL_URL.')
+    db=Connection()
     try:
-        db.execute('PRAGMA foreign_keys=ON')
-        if db.execute('PRAGMA user_version').fetchone()[0] != SCHEMA_VERSION:
-            raise RuntimeError('Unsupported SQLite schema; run tools/migrate_sqlite.py first')
-        if write:
-            db.execute('BEGIN IMMEDIATE')
+        if write:db.begin()
         yield db
-        if write:
-            db.commit()
+        if write:db.commit()
     except BaseException:
-        db.rollback()
-        raise
-    finally:
-        db.close()
+        db.rollback();raise
+    finally:db.close()
 
 
 def quote(name):
@@ -147,13 +138,4 @@ def save_world(state, arena_snapshot, *, db=None, before_write=None):
 
 
 def backup(destination):
-    """SQLite backup API includes committed WAL pages; copying only .sqlite3 does not."""
-    destination = Path(destination).resolve()
-    if destination.exists():
-        raise FileExistsError(destination)
-    with connection() as source:
-        target = sqlite3.connect(destination)
-        try:
-            source.backup(target)
-        finally:
-            target.close()
+    raise RuntimeError('Use mysqldump or Railway MySQL volume backups; see docs/mysql.md.')

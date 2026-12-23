@@ -20,23 +20,17 @@ import inventory
 import player_settings
 import pve_progress
 import storage
+from mysql_support import MySQLFixture
 
 
 class RegistrationTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.db = Path(self.temp.name) / 'game.sqlite3'
-        source, dest = sqlite3.connect(ROOT / 'data/bangbang.sqlite3'), sqlite3.connect(self.db)
-        source.backup(dest); source.close(); dest.close()
-        self.old = os.environ.get('BB_DATABASE')
-        os.environ['BB_DATABASE'] = str(self.db)
+        self.fixture=MySQLFixture()
         characters.initialize()
         self.store = auth_store.Store()
 
     def tearDown(self):
-        if self.old is None: os.environ.pop('BB_DATABASE', None)
-        else: os.environ['BB_DATABASE'] = self.old
-        self.temp.cleanup()
+        self.fixture.close()
 
     def register(self, name):
         return self.store.register(name, 'test-password-3498', 'test-password-3498')
@@ -126,7 +120,7 @@ values=[]
 for ident in ids:
  with storage.for_profile(ident): values.append(cosmetic_shop.snapshot()['currency'][0])
 print(json.dumps([ids,values]))'''
-        env=os.environ.copy();env['PYTHONPATH']=str(ROOT/'server')
+        env=os.environ.copy();env['PYTHONPATH']=str(ROOT/'server')+os.pathsep+env.get('PYTHONPATH','')
         ids_after, balances=json.loads(subprocess.check_output([sys.executable,'-c',script],env=env))
         self.assertEqual(ids_after,ids)
         self.assertEqual(balances,[original[0]['currency'][0]+123,original[1]['currency'][0]])

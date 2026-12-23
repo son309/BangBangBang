@@ -17,11 +17,8 @@ def check_runtime():
     if (sys.platform != 'win32' or platform.python_implementation() != 'CPython' or
             sys.version_info[:3] != (3, 13, 15) or struct.calcsize('P') != 8):
         raise RuntimeError('Can Windows CPython 3.13.15 64-bit da dung cho server. Khong doi moi truong de bo qua kiem tra.')
-    target = Path(os.environ.get('BB_DATABASE', str(ROOT / 'data' / 'bangbang.sqlite3')))
-    if not target.is_absolute():
-        target = ROOT / target
-    if not target.is_file():
-        raise RuntimeError('Khong tim thay SQLite game hien tai. Dung dung SERVER_BB da cai M29; khong bootstrap DB moi.')
+    from mysql_store import configured_url
+    configured_url()
     # Read-only checks. A timeout/10035 or unexpected socket error is NOT
     # interpreted as proof that an existing server stopped. Never kill it.
     for port in PORTS:

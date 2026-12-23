@@ -14,7 +14,7 @@ import hmac
 import json
 from pathlib import Path
 import re
-import sqlite3
+import mysql_store as database_errors
 import struct
 import time
 
@@ -374,13 +374,13 @@ def apply(state, body, db, context):
         _validate_packets(final)
         db.commit()
         return final, None
-    except (RewardError, ValueError, UnicodeError, struct.error, sqlite3.Error) as exc:
+    except (RewardError, ValueError, UnicodeError, struct.error, database_errors.Error) as exc:
         db.rollback()
         error = exc if isinstance(exc, RewardError) else RewardError('shop_invalid', 'Không thể hoàn tất giao dịch; kiểm tra kết quả trước khi thử lại.')
         envelope = error.envelope()
         # A failed commit/connection must be resolved by status rather than
         # claiming certainty about absence from a failed SQLite operation.
-        envelope['not_committed'] = known_absent and not isinstance(exc, sqlite3.Error)
+        envelope['not_committed'] = known_absent and not isinstance(exc, database_errors.Error)
         return [packet(dict(request_id=request_id, operation_id=operation_id, action=action, ok=False,
                             profile_id=storage.profile_id(), error=envelope))], str(error)
     except BaseException:

@@ -141,7 +141,7 @@ class Handler(SimpleHTTPRequestHandler):
             with connection() as db:
                 db.execute('SELECT 1 FROM worlds LIMIT 1').fetchone()
             return self._json(200, {"ok": True, "service": "bangbang-private",
-                                    "storage": "sqlite", "schema": SCHEMA_VERSION, "instance": os.environ.get("BB_LAUNCH_ID", ""),
+                                    "storage": "mysql", "schema": SCHEMA_VERSION, "instance": os.environ.get("BB_LAUNCH_ID", ""),
                                     "combat_acceleration": acceleration_status()})
         from guild_protocol import HTTP_ROUTES
         from character_info import HTTP_ROUTES as CHARACTER_ROUTES

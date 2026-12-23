@@ -9,24 +9,27 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'server'))
-target = Path(os.environ.get('BB_DATABASE', '/persist/bangbang.sqlite3'))
-target.parent.mkdir(parents=True, exist_ok=True)
-if not target.exists():
-    temporary = target.with_suffix('.initializing')
-    with sqlite3.connect(ROOT / 'data/bangbang.sqlite3') as source, sqlite3.connect(temporary) as dest:
-        source.backup(dest)
-        dest.execute('PRAGMA journal_mode=DELETE')
-        dest.execute('DELETE FROM sessions')
-        # Do not publish the repo's bundled demo passwords or active sessions.
-        for username, in dest.execute('SELECT username FROM users').fetchall():
-            salt = secrets.token_hex(16)
-            password = secrets.token_urlsafe(48)
-            dest.execute('UPDATE users SET salt=?,pw=? WHERE username=?',
-                         (salt, hashlib.sha256((salt + password).encode()).hexdigest(), username))
-        dest.commit()
-    source.close()
-    dest.close()
-    temporary.replace(target)
+# Railway stops the previous volume-mounted game before this process starts.
+# Take an online-safe snapshot; never replace it with the repository seed when
+# live data exists. The source and this backup remain on the old volume.
+from mysql_store import Connection
+probe=Connection(check_schema=False)
+try:
+    imported=probe.has_table('_bb_schema') and probe.direct('SELECT 1 FROM _bb_schema WHERE id=1').fetchone() is not None
+finally:probe.close()
+if not imported:
+    source=Path(os.environ.get('BB_SQLITE_IMPORT_SOURCE','/persist/bangbang.sqlite3'))
+    if not source.is_file():
+        raise RuntimeError('Missing live SQLite source; refusing to seed over production users.')
+    backup=source.with_name('bangbang-before-mysql.sqlite3')
+    if not backup.exists():
+        temporary=backup.with_suffix('.sqlite3.tmp')
+        src=sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)
+        dest=sqlite3.connect(temporary)
+        try:src.backup(dest)
+        finally:dest.close();src.close()
+        temporary.replace(backup)
+    os.environ['BB_SQLITE_IMPORT_SOURCE']=str(source)
 
 import app
 import html5_bridge

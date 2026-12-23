@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import secrets
-import sqlite3
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -74,17 +73,13 @@ def _origin_ok(h):
 
 
 def _open():
-    db=sqlite3.connect(storage.database_path().as_uri()+'?mode=ro',uri=True,timeout=10)
-    db.row_factory=sqlite3.Row
-    db.execute('PRAGMA query_only=ON')
-    return db
+    from mysql_store import Connection
+    return Connection(readonly=True)
 
 
 def _seed_users():
-    path=storage.ROOT/'data/bangbang.sqlite3'
-    if not path.is_file():return set()
-    db=sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)
-    try:return {r[0] for r in db.execute('SELECT username FROM users')}
+    db=_open()
+    try:return {r[0] for r in db.execute('SELECT username FROM _bb_seed_users')}
     finally:db.close()
 
 
