@@ -35,7 +35,7 @@ def apply(state, payload, db):
             raise ValueError('Hãy về sảnh hoặc phòng chờ để đổi vòng sáng.')
         if halo and halo not in SUPPORTED:
             raise ValueError('Vòng sáng này chưa đủ tài nguyên gốc để sử dụng.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         row = db.execute('SELECT data FROM garage WHERE profile_id=? AND uuid=?',
                          (storage.profile_id(), uuid)).fetchone()
         if row is None:

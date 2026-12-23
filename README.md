@@ -1,6 +1,6 @@
 ## Cập nhật MySQL
 
-Bản hiện tại dùng **MySQL cho toàn bộ dữ liệu runtime**: tài khoản, phiên đăng nhập, nhân vật, kho đồ, tank, Guild, rank, thư, sự kiện và các bảng cấu hình. Xem [MYSQL.md](MYSQL.md) để cài local, chuyển dữ liệu và sao lưu. File SQLite trong repo chỉ là nguồn nhập ban đầu; sau khi nhập thành công, thay file đó không thay đổi dữ liệu MySQL.
+Bản hiện tại dùng **MySQL cho toàn bộ dữ liệu runtime**: tài khoản, phiên đăng nhập, nhân vật, kho đồ, tank, Guild, rank, thư, sự kiện và các bảng cấu hình. Xem [MYSQL.md](MYSQL.md) để cài local, chuyển dữ liệu và sao lưu. Bản local mới khởi tạo bằng gói dữ liệu MySQL tại `data/mysql_seed/`; database cũ không còn được sử dụng.
 
 # BangBang HTML5 — Hướng dẫn cài và chơi
 
@@ -110,7 +110,7 @@ Khi báo lỗi, ghi rõ thao tác, chế độ/map/tank, điều mong đợi và
 
 Chỉ đóng tab trình duyệt thì server vẫn còn chạy. Muốn chơi lại, mở `Choi_Ngay.bat` như bình thường.
 
-Tài khoản, túi đồ và tiến độ hiện được lưu trong **MySQL** qua `BB_MYSQL_URL`. `data/bangbang.sqlite3` được giữ làm nguồn nhập một lần cho bản local mới.
+Tài khoản, túi đồ và tiến độ hiện được lưu trong **MySQL** qua `BB_MYSQL_URL`. Gói `data/mysql_seed/` chỉ khởi tạo database MySQL trống một lần.
 
 Để sao lưu dữ liệu đang chơi, dùng `mysqldump --single-transaction --routines --triggers` hoặc bản sao lưu volume MySQL. Sao chép thư mục `data` không sao lưu được dữ liệu MySQL hiện tại.
 
@@ -119,7 +119,7 @@ Tài khoản, túi đồ và tiến độ hiện được lưu trong **MySQL** q
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Báo thiếu Python portable | Giải nén lại toàn bộ gói, kiểm tra `runtime/python/python.exe` còn nằm đúng chỗ. Không cần cài Python vào Windows. |
-| Báo thiếu database mẫu | Kiểm tra `data/bangbang.sqlite3`. Khôi phục từ gói đầy đủ hoặc bản sao lưu của bạn; không tạo file rỗng cùng tên. |
+| Báo thiếu gói dữ liệu mẫu | Kiểm tra `data/mysql_seed/` và cấu hình `BB_MYSQL_URL`. |
 | Trình duyệt không tự mở | Dùng địa chỉ Game/Web buff in trong cửa sổ server. |
 | Trang không kết nối được | Kiểm tra cửa sổ server vẫn mở và đã báo sẵn sàng; dùng đúng cổng hiện tại. |
 | Cửa sổ báo không khởi động được | Đọc dòng lỗi phía trên, kiểm tra đã giải nén đầy đủ và thư mục có quyền ghi. Nếu mọi cổng đều bận, đóng các bản server không dùng rồi thử lại. |
@@ -156,9 +156,9 @@ Gói gồm mã nguồn chạy game, database mẫu, tài nguyên và Python 3.13
 
 ## Tài khoản và tiến trình riêng
 
-Chọn **Chưa có tài khoản? Đăng ký**, nhập tên tài khoản, mật khẩu và xác nhận mật khẩu. Đăng ký thành công sẽ tự vào sảnh. Đăng nhập không tự tạo tài khoản nữa. Mỗi tài khoản có mã nhân vật riêng, kho tank/vật phẩm, tiền, thiết lập và tiến trình PvE riêng trong SQLite. Mẫu khởi đầu có thể giống nhau nhưng các thay đổi sau đó được lưu độc lập. Tài khoản đã tạo trước bản đăng ký vẫn đăng nhập và giữ tiến trình cũ.
+Chọn **Chưa có tài khoản? Đăng ký**, nhập tên tài khoản, mật khẩu và xác nhận mật khẩu. Đăng ký thành công sẽ tự vào sảnh. Đăng nhập không tự tạo tài khoản nữa. Mỗi tài khoản có mã nhân vật riêng, kho tank/vật phẩm, tiền, thiết lập và tiến trình PvE riêng trong MySQL. Mẫu khởi đầu có thể giống nhau nhưng các thay đổi sau đó được lưu độc lập. Tài khoản đã tạo trước bản đăng ký vẫn đăng nhập và giữ tiến trình cũ.
 
-Bản Railway dùng service MySQL riêng qua mạng nội bộ. `/persist/bangbang.sqlite3` và `bangbang-before-mysql.sqlite3` là nguồn chuyển đổi/bản khôi phục được giữ lại; không xóa volume cũ trước khi xác nhận đầy đủ dữ liệu. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
+Bản Railway dùng service MySQL riêng qua mạng nội bộ. Các bản database cũ đã được loại bỏ sau khi xác nhận chuyển đổi. Mật khẩu mới dùng PBKDF2; tài khoản cũ vẫn được hỗ trợ. Chạy kiểm tra tài khoản bằng `python3 -m unittest discover -s tests -p test_registration.py -v`.
 
 ## Trang quản trị chỉ đọc
 

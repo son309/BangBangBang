@@ -1,7 +1,7 @@
 """M29 mail rewards: explicit catalog, native limits, no implicit unlocks.
 
 This module builds a *plan* on private copies. Only offline_mail.claim writes
-that plan, in the authenticated GATE owner's SQLite transaction. Preview and
+that plan, in the authenticated GATE owner's MySQL transaction. Preview and
 send never modify a wallet, bag, garage, entitlement or selected loadout.
 """
 from __future__ import annotations
@@ -215,7 +215,7 @@ def _grant_item(containers, reward, capacities):
 
 
 def plan(db, profile_id, rewards, available=None):
-    """Validate and simulate all rewards using the same SQLite snapshot."""
+    """Validate and simulate all rewards using the same MySQL snapshot."""
     from tank_skins import base_external
     available = catalog(db) if available is None else available
     rewards = normalize(bare(rewards), available)
@@ -260,7 +260,7 @@ def plan(db, profile_id, rewards, available=None):
 
 
 def commit_plan(db, state, value):
-    """Caller owns BEGIN IMMEDIATE; do not commit here or change session state."""
+    """Caller owns START TRANSACTION; do not commit here or change session state."""
     from crystals import bag_updates
     if not db.in_transaction:
         raise RuntimeError('Mail rewards require an existing transaction')

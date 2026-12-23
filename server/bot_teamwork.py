@@ -2,7 +2,7 @@
 
 This module chooses intentions, never actions or combat outcomes.  It does not
 cast, move, read a hidden opponent's current state, consume combat RNG, or write
-to SQLite.  The original bot/mode policies remain available independently.
+to MySQL.  The original bot/mode policies remain available independently.
 
 The shared plan lives in ``pk['elite_teams']`` so a checkpoint freezes the same
 orders and reports as the battle.  ``elite_plan_at`` and ``elite_order_until``

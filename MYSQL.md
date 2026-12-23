@@ -20,12 +20,11 @@ upserts and identifiers to MySQL, and binds player values separately.
    separate `BB_DASHBOARD_USERNAME`, `BB_DASHBOARD_PASSWORD_SALT` and
    `BB_DASHBOARD_PASSWORD_HASH` configuration.
 
-The first start imports `data/bangbang.sqlite3` into the empty MySQL schema.
-For an existing SQLite save, set `BB_SQLITE_IMPORT_SOURCE` to that file **before
-first start**. Once `_bb_schema` records a verified import, the backend uses
-MySQL only and never re-seeds player progress. A nonempty unmarked target is
-rejected. An interrupted import can retry empty tables; player rows and the
-completed marker commit together. Keep the original source as a backup.
+The first start initializes an empty MySQL schema from `data/mysql_seed/`.
+This is a compressed native MySQL seed package with checksummed table rows,
+binary values and native DDL. Existing initialized MySQL databases are never
+reseeded or reset. Nonempty unmarked target tables are rejected. Player rows
+and the completed marker commit in one transaction.
 
 The Windows portable launcher also requires these MySQL settings and installed
 Python packages. The older embedded Python distribution does not automatically
@@ -37,12 +36,9 @@ The existing `bangbang-server` uses `BB_MYSQL_URL=${{MySQL.MYSQL_URL}}` over the
 private Railway network. A separate official MySQL service has its own persistent
 volume at `/var/lib/mysql`. No public database TCP proxy is required.
 
-On first migration deployment the old volume-mounted game process stops, then
-startup snapshots `/persist/bangbang.sqlite3` to
-`/persist/bangbang-before-mysql.sqlite3`, imports the live source, and checks every
-table's row count, canonical content checksum and declared foreign-key relation.
-Only a successful import starts the game. Existing usernames, password hashes,
-profile IDs, progress, soft-deletion flags and receipts are preserved.
+Production startup requires the existing initialized MySQL database. It does
+not import old database files or fall back to a local database. Retired files
+on the former game volume are removed only after MySQL validation succeeds.
 
 MySQL uses InnoDB transactions. A MySQL advisory write lock preserves the game's
 previous single-writer contract for profile allocation and multi-table rewards.
@@ -53,14 +49,9 @@ uses native MySQL BEFORE INSERT semantics.
 ## Backups and recovery
 
 Use `mysqldump --single-transaction --routines --triggers` with credentials passed
-through a private option file, or Railway MySQL volume backups. Copying the old
-SQLite file does **not** back up new MySQL progress. Do not commit live database
+through a private option file, or Railway MySQL volume backups. Do not commit live database
 exports, passwords or `.env` to GitHub. GitHub contains code and the original
 import seed, not a synchronized production database.
-
-The pre-migration SQLite volume is retained for recovery. After MySQL accepts
-new gameplay writes, rolling back to SQLite would lose those new writes; perform
-an explicit reverse data transfer before any such rollback.
 
 ## Tests
 

@@ -70,7 +70,6 @@ def main():
     parser.add_argument('--no-browser', action='store_true')
     parser.add_argument('--check', action='store_true')
     # Development checks use a copied DB and separate state/key; never reset saves.
-    parser.add_argument('--database', type=Path, default=ROOT / 'data/bangbang.sqlite3')
     parser.add_argument('--state-dir', type=Path, default=ROOT / 'runtime/state')
     parser.add_argument('--admin-key', type=Path, default=ROOT / 'data/admin_buff.key')
     args = parser.parse_args()
@@ -79,7 +78,6 @@ def main():
         raise RuntimeError('Gói portable này dành cho Windows 64-bit.')
     if sys.version_info[:3] != (3, 13, 15):
         raise RuntimeError('Hãy chạy Choi_Ngay.bat để dùng đúng Python đi kèm.')
-    os.environ['BB_SQLITE_IMPORT_SOURCE'] = str(args.database.resolve())
     from mysql_store import configured_url
     configured_url()
     os.environ['BB_ACCELERATION'] = 'auto'

@@ -1,6 +1,6 @@
 """Authenticated GATE adapter for shared rooms and one shared native arena.
 
-The caller owns this object's socket and SQLite connection. RoomHub only
+The caller owns this object's socket and MySQL connection. RoomHub only
 coordinates trusted snapshots; BattleService alone advances and saves live
 shared combat. Native packets continue to own client phase transitions.
 """
@@ -352,7 +352,7 @@ class MultiplayerGate:
         # choice under the RoomHub lock before its worker checkpoint.
         fields = ('tank_id', 'tank_level', 'tank_strength', 'tank_ext', 'halo_id', 'skin_frame_type')
         try:
-            self.db.execute('BEGIN IMMEDIATE')
+            self.db.execute('START TRANSACTION')
             stored = self.db.execute('SELECT state FROM worlds WHERE profile_id=?', (self.profile,)).fetchone()
             if stored is None:
                 raise ValueError('Không tìm thấy dữ liệu nhân vật.')

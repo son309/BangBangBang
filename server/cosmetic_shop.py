@@ -1,4 +1,4 @@
-"""Native avatar/background shop. One permanent item for 100 silver, SQLite atomicity."""
+"""Native avatar/background shop. One permanent item for 100 silver, MySQL atomicity."""
 from __future__ import annotations
 
 import json
@@ -143,7 +143,7 @@ def apply(state, mid, payload, db):
         if state.get('battle'):
             raise ValueError('Hãy về sảnh hoặc phòng chờ để mua/chọn avatar và nền.')
         request = _buy(payload) if mid == 250 else _use(payload, state)
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         profile, containers = snapshot(db), inventory.load(db)
         catalog = _get(db, CATALOG, {})
         if mid == 250:

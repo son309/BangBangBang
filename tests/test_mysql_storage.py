@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'server'))
 import storage
 from mysql_store import Connection,IntegrityError,Error
-from mysql_migrate import migrate
+from mysql_bootstrap import initialize
 from mysql_support import MySQLFixture
 
 class MySQLStorageTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class MySQLStorageTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):cls.fixture.close()
     def test_import_is_idempotent_and_native_catalogs_load(self):
-        manifest=migrate(Path(__file__).resolve().parents[1]/'data/bangbang.sqlite3')
+        manifest=initialize()
         self.assertEqual(manifest['users']['rows'],6)
         import sixcube_server
         sixcube_server.load_tank_database()

@@ -334,7 +334,7 @@ def apply(state, body, db, context):
         request_id, action, operation_id = (request[key] for key in ('request_id', 'action', 'operation_id'))
         if type(state.get('char_id')) is not int or state['char_id'] != storage.profile_id():
             raise RewardError('profile_mismatch', 'Phiên shop không khớp nhân vật đã đăng nhập.')
-        db.execute('BEGIN IMMEDIATE' if action == 'apply' else 'BEGIN')
+        db.execute('START TRANSACTION' if action == 'apply' else 'BEGIN')
         receipt = _receipt(db, operation_id)
         response = dict(request_id=request_id, operation_id=operation_id, action=action, ok=True, profile_id=storage.profile_id())
         native = []
@@ -379,7 +379,7 @@ def apply(state, body, db, context):
         error = exc if isinstance(exc, RewardError) else RewardError('shop_invalid', 'Không thể hoàn tất giao dịch; kiểm tra kết quả trước khi thử lại.')
         envelope = error.envelope()
         # A failed commit/connection must be resolved by status rather than
-        # claiming certainty about absence from a failed SQLite operation.
+        # claiming certainty about absence from a failed MySQL operation.
         envelope['not_committed'] = known_absent and not isinstance(exc, database_errors.Error)
         return [packet(dict(request_id=request_id, operation_id=operation_id, action=action, ok=False,
                             profile_id=storage.profile_id(), error=envelope))], str(error)

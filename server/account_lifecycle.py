@@ -2,7 +2,7 @@
 
 No database writes at import/login.  Administration creates its own tables only
 when explicitly enabled.  Old installations without those tables retain their
-existing login semantics.  Account locks never replace SQLite transactions.
+existing login semantics.  Account locks never replace MySQL transactions.
 """
 from contextlib import contextmanager
 import threading

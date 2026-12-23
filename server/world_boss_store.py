@@ -93,7 +93,7 @@ def poll(db, now=None):
     if (row is None or row['closed_ms'] is None and (row['hp'] <= 0 or now >= row['end_ms'])
             or row['closed_ms'] is not None and now >= row['next_ms']):
         try:
-            db.execute('BEGIN IMMEDIATE')
+            db.execute('START TRANSACTION')
             row = advance(db, now)
             db.commit()
         except BaseException:

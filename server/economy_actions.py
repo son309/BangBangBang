@@ -207,7 +207,7 @@ def _row(ref, item, templates, quantity):
 
 
 def plan(db, intent):
-    """Private-copy plan using one SQLite snapshot, never a write or grant."""
+    """Private-copy plan using one MySQL snapshot, never a write or grant."""
     containers, wallet, profile = inventory.load(db), shop.snapshot(db), boosters.snapshot(db)
     revision = digest(dict(containers=containers, wallet=wallet, helper=profile))
     before = deepcopy(containers)
@@ -341,7 +341,7 @@ def apply(state, body, db, context):
         request_id, action, operation_id = (request[key] for key in ('request_id', 'action', 'operation_id'))
         if state.get('char_id') != storage.profile_id():
             raise RewardError('profile_mismatch', 'Phiên kho không khớp nhân vật đã đăng nhập.')
-        db.execute('BEGIN IMMEDIATE' if action == 'apply' else 'BEGIN')
+        db.execute('START TRANSACTION' if action == 'apply' else 'BEGIN')
         receipt = _receipt(db, operation_id)
         response = dict(request_id=request_id, operation_id=operation_id, action=action, ok=True,
                         profile_id=storage.profile_id())

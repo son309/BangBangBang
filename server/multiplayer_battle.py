@@ -1,8 +1,8 @@
 """One authoritative native arena per shared room (M37).
 
 GATE threads own their sockets. This worker owns every shared arena and its
-SQLite connection; commands are serialized, snapshots commit before fanout,
-and native actor IDs stay stable for every recipient. No socket or SQLite
+MySQL connection; commands are serialized, snapshots commit before fanout,
+and native actor IDs stay stable for every recipient. No socket or MySQL
 connection crosses a thread boundary. A disconnected last player pauses the
 room's clock; reconnect attaches to the same arena rather than cloning it.
 """
@@ -279,7 +279,7 @@ class BattleService:
         import ranked_matches
         db=self._db
         try:
-            db.execute('BEGIN IMMEDIATE')
+            db.execute('START TRANSACTION')
             db.execute(DDL)
             ranked_matches.maintain(db)
             db.execute("UPDATE multiplayer_matches SET phase='interrupted' WHERE phase IN ('loading','battle')")
@@ -351,7 +351,7 @@ class BattleService:
             # stale HUD medal or the room owner's rating copied to a guest.
             import ranked_matches
             try:
-                self._db.execute('BEGIN IMMEDIATE')
+                self._db.execute('START TRANSACTION')
                 for ident,state in states.items():
                     context=ranked_matches.brief(self._db,ident)
                     state.update(context)
@@ -673,7 +673,7 @@ class BattleService:
         snapshots={m.room_id:dump_arena(m.arena) for m in matches}
         db=self._db;results=[]
         try:
-            db.execute('BEGIN IMMEDIATE')
+            db.execute('START TRANSACTION')
             for match in matches:
                 settled=merged=None
                 phase='finished' if match.arena.pk['finished'] else match.phase
@@ -839,7 +839,7 @@ class BattleService:
         projected=self._snapshot_state(profile)
         lobby=self._lobby_state(match.states[profile])
         try:
-            self._db.execute('BEGIN IMMEDIATE')
+            self._db.execute('START TRANSACTION')
             self._db.execute('UPDATE worlds SET state=?,arena=NULL,updated_ms=? WHERE profile_id=?',
                              (_json(lobby),time.time_ns()//1000000,profile))
             self._db.commit()
@@ -885,7 +885,7 @@ class BattleService:
         # Every human exceeded reconnect grace. There is no arbitrary winning
         # side and no new ranked penalty merely because detach order differs.
         try:
-            self._db.execute('BEGIN IMMEDIATE')
+            self._db.execute('START TRANSACTION')
             for ident,state in match.states.items():
                 if ident in match.left:continue
                 lobby=self._lobby_state(state)

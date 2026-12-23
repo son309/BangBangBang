@@ -157,7 +157,7 @@ def load_tank_database() -> dict[str, dict]:
     preload_combat_data()
     with storage.connection() as db:
         skin_effects.preload(db)
-    map101_tank_bounds()  # Cache SQLite wall data before the first movement/skill.
+    map101_tank_bounds()  # Cache MySQL wall data before the first movement/skill.
     tanks = {}
     for record in storage.garage():
         tanks[record['uuid']] = tanks[str(record['tank_id'])] = record
@@ -672,7 +672,7 @@ def _client_handler(conn: socket.socket, addr) -> None:
         # Reuse the GATE owner connection, commit bag + receipt together, and
         # ensure every reply is encodable before commit. Never grant from HTTP.
         try:
-            world_db.execute('BEGIN IMMEDIATE')
+            world_db.execute('START TRANSACTION')
             # If no client polled during an offline timeout, create the
             # round's pending receipts before this login delivery attempt.
             # Closing the round, granting the bag and its receipt are atomic.

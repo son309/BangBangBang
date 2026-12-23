@@ -5,7 +5,7 @@ import secrets
 import unittest
 from urllib.parse import urlsplit,unquote,urlunsplit
 import pymysql
-from mysql_migrate import migrate,digest
+from mysql_bootstrap import initialize,digest
 
 class MySQLFixture:
     def __init__(self):
@@ -16,7 +16,7 @@ class MySQLFixture:
         self.control.cursor().execute('CREATE DATABASE `'+self.name+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin')
         self.url=urlunsplit((p.scheme,p.netloc,'/'+self.name,p.query,p.fragment))
         self.previous=os.environ.get('BB_MYSQL_URL');os.environ['BB_MYSQL_URL']=self.url
-        migrate(Path(__file__).resolve().parents[1]/'data/bangbang.sqlite3')
+        initialize()
     def close(self):
         self.control.cursor().execute('DROP DATABASE `'+self.name+'`');self.control.close()
         if self.previous is None:os.environ.pop('BB_MYSQL_URL',None)

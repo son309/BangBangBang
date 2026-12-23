@@ -1,6 +1,6 @@
 """Presentation-only ID translation for verified skins; combat keeps base IDs.
 
-Maps are loaded once from SQLite plus guarded cosmetic overrides at startup.
+Maps are loaded once from MySQL plus guarded cosmetic overrides at startup.
 The protocol boundary is deliberate:
 damage, buff ownership, pending events and checkpoints never use cosmetic IDs.
 """

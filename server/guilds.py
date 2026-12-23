@@ -1,4 +1,4 @@
-"""Native Guild persistence. All mutations run under one SQLite transaction.
+"""Native Guild persistence. All mutations run under one MySQL transaction.
 
 Account identity comes from authenticated GATE context, never from request UUIDs.
 Boss/war, daily gifts, upkeep and automatic leader replacement are deferred.

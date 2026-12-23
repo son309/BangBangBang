@@ -68,7 +68,7 @@ def apply(state, payload, db):
         uuid, skin_uuid, container = _request(payload)
         if state.get('battle'):
             raise ValueError('Hãy về sảnh hoặc phòng chờ để đổi skin.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         row = db.execute('SELECT data FROM garage WHERE profile_id=? AND uuid=?',
                          (storage.profile_id(), uuid)).fetchone()
         if row is None:

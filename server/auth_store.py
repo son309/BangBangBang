@@ -1,4 +1,4 @@
-"""Explicit registration and compatible login, persisted transactionally in SQLite."""
+"""Explicit registration and compatible login, persisted transactionally in MySQL."""
 import hashlib
 import re
 import secrets

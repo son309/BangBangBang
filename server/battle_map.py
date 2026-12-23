@@ -1,4 +1,4 @@
-"""Immutable, cached geometry per arena; source maps are imported into SQLite."""
+"""Immutable, cached geometry per arena; source maps are imported into MySQL."""
 import math
 from collections import Counter
 from functools import lru_cache

@@ -87,7 +87,7 @@ def apply(state, payload, db):
             raise ValueError('Chỉ mua thể lực ở sảnh hoặc phòng chờ.')
         if len(payload) != 10 or struct.unpack('<HIi', payload) != (1, CASH, PRICE):
             raise ValueError('Mỗi lần mua 100 thể lực giá 1 xu vàng.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         wallet, value = cosmetic_shop.snapshot(db), _load(db)
         currency = wallet.get('currency')
         if (not isinstance(currency, list) or len(currency) != 6

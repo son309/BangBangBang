@@ -58,7 +58,7 @@ def map101_tank_bounds():
 
 @lru_cache(maxsize=1)
 def _tank_bounds(database):
-    # Outer four rectangles from the original .map, already imported to SQLite.
+    # Outer four rectangles from the original .map, already imported to MySQL.
     # The image is 1440x936; its playable enclosure is only 216..1224,72..864.
     walls = _walls(database)
     left = max(r for l,t,r,b in walls if l==0 and t==0 and b==936)

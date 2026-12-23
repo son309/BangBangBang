@@ -450,7 +450,7 @@ def checkpoint(state, arena, snapshot, db, *, now=None):
     now = time.time() if now is None else now
     working = dict(state, battle={k:v for k,v in battle.items() if k != 'actions'})
     try:
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         # Supports a recovery from a durable result whose old world was copied
         # by an external backup; retries of this match still cannot add points.
         done = db.execute('SELECT summary FROM match_history WHERE profile_id=? AND match_uuid=?',

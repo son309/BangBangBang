@@ -222,7 +222,7 @@ def apply(state, mid, payload, db):
     try:
         if state.get('battle') or state.get('tank_selection'):
             raise ValueError('Hãy về sảnh để đổi hoặc nuôi trợ thủ.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         profile, containers = snapshot(db), inventory.load(db)
         before = deepcopy(containers)
         packets = []

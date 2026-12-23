@@ -53,7 +53,7 @@ def garage_payload(records, trailer):
 
 
 def initialize(path=None, root=ROOT):
-    from mysql_migrate import migrate
-    source=path or os.environ.get('BB_SQLITE_IMPORT_SOURCE') or ROOT / 'data/bangbang.sqlite3'
-    migrate(source)
+    if path is not None:raise ValueError('Configure BB_MYSQL_URL instead of a database file.')
+    from mysql_bootstrap import initialize as bootstrap
+    bootstrap()
     return False

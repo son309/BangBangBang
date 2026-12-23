@@ -38,7 +38,7 @@ def preload():
     """Read static combat tables before accepting players, not on first hit."""
     database = str(database_path())
     # World Boss NPCs spawn after the native introduction. Warm their three
-    # static tables here, before accepting sockets, rather than opening SQLite
+    # static tables here, before accepting sockets, rather than opening MySQL
     # for the first spawn/fireball inside a live combat tick.
     for table in ('TankBase', 'TankUp', 'TankStrengthen', 'Skill', 'Effect', 'Buff',
                   'AINpc', 'AINpcArms', 'AINpcLevel'):

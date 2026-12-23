@@ -40,9 +40,9 @@ def _json(value):
 
 
 def plan(db, *, now=None):
-    """Read only, using the caller's single SQLite snapshot and exact native data."""
+    """Read only, using the caller's single MySQL snapshot and exact native data."""
     if db.execute('SELECT version FROM _bb_schema WHERE id=1').fetchone()[0] != storage.SCHEMA_VERSION:
-        raise ValueError('Unsupported SQLite schema')
+        raise ValueError('Unsupported MySQL schema')
     shop = _read(db, 'cosmetic_shop_catalog')
     row = shop.get(str(ASH))
     if not row or int(row.get('container', 0)) != 4:
@@ -100,7 +100,7 @@ def plan(db, *, now=None):
 
 
 def apply(db, *, now=None):
-    """Caller owns BEGIN IMMEDIATE, pre-write backup, commit and rollback."""
+    """Caller owns START TRANSACTION, pre-write backup, commit and rollback."""
     if not db.in_transaction:
         raise ValueError('Starter migration requires an explicit transaction')
     changes = plan(db, now=now)

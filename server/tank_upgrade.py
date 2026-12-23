@@ -53,7 +53,7 @@ def apply(state, message_id, payload, db):
             raise ValueError('Malformed upgrade request')
         if state.get('battle'):
             raise ValueError('Cannot upgrade during a battle')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         saved = db.execute('SELECT data FROM garage WHERE profile_id=? AND uuid=?',
                            (storage.profile_id(), uuid)).fetchone()
         if saved is None:

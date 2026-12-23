@@ -1,11 +1,10 @@
-"""Exercise account creation and durable separation on a disposable SQLite copy."""
+"""Exercise account creation and durable separation on a disposable MySQL schema."""
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 import json
 import os
 from pathlib import Path
 import secrets
-import sqlite3
 import subprocess
 import sys
 import tempfile

@@ -3,33 +3,24 @@ import hashlib
 import os
 from pathlib import Path
 import secrets
-import sqlite3
 import sys
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'server'))
-# Railway stops the previous volume-mounted game before this process starts.
-# Take an online-safe snapshot; never replace it with the repository seed when
-# live data exists. The source and this backup remain on the old volume.
+# This deployment requires an already initialized production MySQL database.
+# Never seed a new database over a missing/misconfigured production connection.
 from mysql_store import Connection
-probe=Connection(check_schema=False)
-try:
-    imported=probe.has_table('_bb_schema') and probe.direct('SELECT 1 FROM _bb_schema WHERE id=1').fetchone() is not None
+probe=Connection()
+try:probe.direct('SELECT 1').fetchone()
 finally:probe.close()
-if not imported:
-    source=Path(os.environ.get('BB_SQLITE_IMPORT_SOURCE','/persist/bangbang.sqlite3'))
-    if not source.is_file():
-        raise RuntimeError('Missing live SQLite source; refusing to seed over production users.')
-    backup=source.with_name('bangbang-before-mysql.sqlite3')
-    if not backup.exists():
-        temporary=backup.with_suffix('.sqlite3.tmp')
-        src=sqlite3.connect(source.as_uri()+'?mode=ro',uri=True)
-        dest=sqlite3.connect(temporary)
-        try:src.backup(dest)
-        finally:dest.close();src.close()
-        temporary.replace(backup)
-    os.environ['BB_SQLITE_IMPORT_SOURCE']=str(source)
+# Remove only the explicitly retired database files, after MySQL validation.
+retired=Path('/persist')
+for name in ('bangbang.sqlite3','bangbang-before-mysql.sqlite3'):
+    for suffix in ('','-wal','-shm','-journal','.tmp'):
+        (retired/(name+suffix)).unlink(missing_ok=True)
+print('[mysql] Retired database files removed; MySQL is the sole persistence backend',flush=True)
+if retired.exists():print('[mysql] Retired volume remaining entries: '+str(len(list(retired.iterdir()))),flush=True)
 
 import app
 import html5_bridge

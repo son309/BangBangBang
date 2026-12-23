@@ -2,7 +2,7 @@
 
 Source: BangBang_BossTheGioi_HTML5_20261115/config. Only the two reviewed
 World Boss buff corrections and one new scene item enter combat table copies.
-Geometry is a packaged sidecar, not a new mutable SQLite setting. SHA pins
+Geometry is a packaged sidecar, not a new mutable MySQL setting. SHA pins
 cover the delivered UTF-8 files (the JSON source is newline-normalized).
 """
 from copy import deepcopy

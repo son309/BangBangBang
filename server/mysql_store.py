@@ -67,8 +67,26 @@ class Result:
             yield row
 
 
+def parse_sql(sql):
+    # Normalize the small legacy upsert API before parsing as native MySQL.
+    text=re.sub(r'\bAUTOINCREMENT\b','AUTO_INCREMENT',sql,flags=re.I)
+    text=re.sub(r'\bINSERT\s+OR\s+IGNORE\b','INSERT IGNORE',text,flags=re.I)
+    conflict=re.search(r'\bON\s+CONFLICT\s*(?:\([^)]*\))?\s+DO\s+(NOTHING|UPDATE\s+SET)',text,re.I)
+    ignore=False
+    if conflict:
+        if conflict[1].upper()=='NOTHING':
+            text=text[:conflict.start()];ignore=True
+        else:
+            text=text[:conflict.start()]+'ON DUPLICATE KEY UPDATE '+text[conflict.end():]
+            text=re.sub(r'\bexcluded\.(\w+)',r'VALUES(\1)',text,flags=re.I)
+    tree=sqlglot.parse_one(text,read='mysql')
+    if isinstance(tree,exp.Insert) and (ignore or tree.args.get('ignore')):
+        tree.set('ignore',False);tree.set('alternative','IGNORE')
+    return tree
+
+
 def ddl(sql):
-    tree=sqlglot.parse_one(sql,read='sqlite')
+    tree=parse_sql(sql)
     schema=tree.this
     keys=set()
     for primary in schema.find_all(exp.PrimaryKey):
@@ -105,7 +123,7 @@ def ddl(sql):
 
 @lru_cache(maxsize=4096)
 def translate(sql,first_column=''):
-    tree=sqlglot.parse_one(sql,read='sqlite')
+    tree=parse_sql(sql)
     if isinstance(tree,exp.Insert):
         conflict=tree.args.get('conflict')
         if conflict or tree.args.get('alternative')=='IGNORE':
@@ -170,7 +188,7 @@ class Connection:
         return self.direct('SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=%s ORDER BY ordinal_position',(name,)).fetchall()
     def execute(self,sql,args=()):
         text=sql.strip();upper=text.upper()
-        if upper.startswith('BEGIN'):return self.begin()
+        if upper.startswith(('BEGIN','START TRANSACTION')):return self.begin()
         # Startup modules may repeat table/index declarations in transactions.
         # Avoid MySQL's implicit DDL commit when the object already exists.
         match=re.match(r'CREATE TABLE IF NOT EXISTS\s+["`]?([\w]+)',text,re.I)
@@ -192,7 +210,7 @@ class Connection:
             return Result()
         first=''
         if upper.startswith('INSERT') and ('ON CONFLICT' in upper or 'OR IGNORE' in upper):
-            tree=sqlglot.parse_one(text,read='sqlite');table=tree.find(exp.Table).name
+            tree=parse_sql(text);table=tree.find(exp.Table).name
             first=self.columns(table)[0][0]
         return self.direct(translate(text,first),args or None)
     def executemany(self,sql,values):

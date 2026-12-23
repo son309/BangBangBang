@@ -126,7 +126,7 @@ def apply(state, mid, payload, db):
         if state.get('battle'):
             raise ValueError('Hãy về sảnh/phòng chờ để thao tác Guild.')
         connected = online()
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         if mid in (666, 667) and g.member(db) is None:
             g.Reader(payload).end()
             gid, immediate, events = None, [], {}

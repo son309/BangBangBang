@@ -269,7 +269,7 @@ def execute(body, key, proof_check):
         try:
             # Read only the immutable target identity before acquiring the
             # native profile lock. Never wait for that lock while holding a
-            # SQLite writer: live GATE owns profile→DB in that order.
+            # MySQL writer: live GATE owns profile→DB in that order.
             with storage.connection() as db:
                 prior = _operation(db, payload['request_id'])
                 if prior and prior['status'] == 'completed':

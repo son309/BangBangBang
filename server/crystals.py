@@ -211,7 +211,7 @@ def apply(state, mid, payload, db, *, rng=None):
             return [(1524, struct.pack('<IH', 20, 0))], None
         if state.get('battle'):
             raise ValueError('Hãy về sảnh hoặc phòng chọn tank để đổi tinh thể.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         profile, containers, wallet = snapshot(db), inventory.load(db), shop.snapshot(db)
         previous_items = deepcopy(containers)
         boards = profile['boards']
@@ -323,7 +323,7 @@ def apply(state, mid, payload, db, *, rng=None):
 
 
 def battle_build(db, tank_uuid):
-    """Snapshot once at battle entry, never read SQLite in combat ticks."""
+    """Snapshot once at battle entry, never read MySQL in combat ticks."""
     row = db.execute('SELECT data FROM garage WHERE profile_id=? AND uuid=?',
                      (storage.profile_id(), tank_uuid)).fetchone()
     if row is None:

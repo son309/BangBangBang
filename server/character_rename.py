@@ -38,7 +38,7 @@ def apply(state, payload, db):
         name = request(payload)
         if state.get('battle') or state.get('tank_selection'):
             raise ValueError('Hãy về sảnh để đổi tên nhân vật.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         row = db.execute('SELECT state FROM worlds WHERE profile_id=?',
                          (storage.profile_id(),)).fetchone()
         if not row:

@@ -1,4 +1,4 @@
-"""MySQL game persistence. SQLite files are migration sources only."""
+"""MySQL game persistence."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,6 @@ from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DATABASE = ROOT / 'data' / 'bangbang.sqlite3'
 PROFILE_ID = 30000791  # Existing single-character TCP sandbox, not web account auth.
 _profile = ContextVar('bangbang_profile', default=PROFILE_ID)
 # Old keys remain valid for Vua36; other characters get independent records.
@@ -43,11 +42,6 @@ SCHEMA_VERSION = 1
 DEFERRED_TANKS = frozenset()
 
 
-@lru_cache(maxsize=16)
-def _resolved_database(path, base):
-    return (Path(base) / path).resolve()
-
-
 def database_path():
     from mysql_store import identity
     return identity()
@@ -57,7 +51,7 @@ def database_path():
 def connection(path=None, *, write=False):
     from mysql_store import Connection
     if path is not None and str(path) != database_path():
-        raise ValueError('SQLite runtime paths are no longer supported; configure BB_MYSQL_URL.')
+        raise ValueError('Configure BB_MYSQL_URL instead of a database file.')
     db=Connection()
     try:
         if write:db.begin()
@@ -69,7 +63,7 @@ def connection(path=None, *, write=False):
 
 
 def quote(name):
-    return '"' + name.replace('"', '""') + '"'
+    return '`' + name.replace('`', '``') + '`'
 
 
 def template_rows(filename):
@@ -125,7 +119,7 @@ def save_world(state, arena_snapshot, *, db=None, before_write=None):
     # The GATE thread reuses one connection, but each snapshot is still its own
     # durable transaction. No async queue, reduced synchronous mode or save gap.
     try:
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         result = before_write(db) if before_write else None
         db.execute('UPDATE worlds SET state=?,arena=?,updated_ms=? WHERE profile_id=?',
                    (json.dumps(clean, ensure_ascii=False, separators=(',', ':')),

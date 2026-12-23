@@ -52,7 +52,7 @@ def json_text(value):
 def initialize(*, start_worker=True):
     """Add only runtime-owned tables, when the operator starts the server.
 
-    Code/assets installers must not import/call this function or open SQLite.
+    Code/assets installers must not import/call this function or open MySQL.
     Existing worlds, currencies, inventory, garages and schema version remain.
     """
     with storage.connection(write=True) as db:
@@ -99,7 +99,7 @@ def _initialize_receipts(db):
 
 
 def _receipt_metadata_trigger(db):
-    from mysql_migrate import metadata_trigger
+    from mysql_bootstrap import metadata_trigger
     metadata_trigger(db)
 
 
@@ -316,7 +316,7 @@ def send(db, payload, request_id, *, proof_checked=False):
     payload = canonical(payload)
     payload_hash = digest(payload)
     if not db.in_transaction:
-        raise RuntimeError('Sending mail requires BEGIN IMMEDIATE')
+        raise RuntimeError('Sending mail requires START TRANSACTION')
     previous = send_receipt(db, request_id, payload_hash)
     if previous is not None:
         return previous
@@ -334,7 +334,7 @@ def send(db, payload, request_id, *, proof_checked=False):
         if total >= MAIL_CAPACITY:
             raise RewardError('mailbox_full', 'Hòm thư đã đủ 30 thư. Nhận quà và dọn thư trước khi gửi thêm.')
     except RewardError as exc:
-        # We own BEGIN IMMEDIATE, found no receipt for this canonical intent,
+        # We own START TRANSACTION, found no receipt for this canonical intent,
         # and have not attempted either INSERT. The HTTP layer may expose this
         # proof only AFTER its connection context has successfully rolled back.
         # Auth, malformed requests, conflicting receipts and commit/IO failures
@@ -449,7 +449,7 @@ def apply(state, body, db):
         request_id, action = request['request_id'], request['action']
         if state.get('char_id') != storage.profile_id():
             raise RewardError('profile_mismatch', 'Phiên game không khớp nhân vật.')
-        db.execute('BEGIN IMMEDIATE')
+        db.execute('START TRANSACTION')
         now = int(time.time())
         cleanup(db, profile_id=storage.profile_id(), now=now)
         response = dict(request_id=request_id, action=action, ok=True,
