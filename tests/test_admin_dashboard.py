@@ -31,6 +31,8 @@ class DashboardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.fixture=MySQLFixture()
+        characters.initialize()
+        Store().register('test_owner','fixture-password','fixture-password')
         cls.original={k:os.environ.get(k) for k in ('BB_DATABASE','BB_DASHBOARD_USERNAME','BB_DASHBOARD_PASSWORD_SALT','BB_DASHBOARD_PASSWORD_HASH','BB_PUBLIC_ORIGIN')}
         salt=secrets.token_hex(16)
         os.environ.update(BB_DASHBOARD_USERNAME='operator_test',BB_DASHBOARD_PASSWORD_SALT=salt,
@@ -80,9 +82,9 @@ class DashboardTests(unittest.TestCase):
             before=dump(db)
         status,_,body=self.call('/api/management/summary',cookie=cookie);self.assertEqual(status,200)
         self.assertEqual(json.loads(body)['total'],expected)
-        status,_,body=self.call('/api/management/players?search=danchoi36&limit=1',cookie=cookie)
+        status,_,body=self.call('/api/management/players?search=test_owner&limit=1',cookie=cookie)
         self.assertEqual(status,200);data=json.loads(body);self.assertEqual(len(data['accounts']),1)
-        user=data['accounts'][0];self.assertEqual(user['username'],'danchoi36')
+        user=data['accounts'][0];self.assertEqual(user['username'],'test_owner')
         ident=user['profileId']
         with storage.connection() as db:
             raw=json.loads(db.execute('SELECT value FROM settings WHERE name=?',(f'profile:{ident}:cosmetic_shop_profile' if ident!=30000791 else 'cosmetic_shop_profile',)).fetchone()[0])['currency']
@@ -148,7 +150,7 @@ class DashboardTests(unittest.TestCase):
         with storage.connection() as db:
             total=sum(not account_lifecycle.blocked(db,r[0]) for r in db.execute('SELECT username FROM users'))
         self.assertEqual(json.loads(self.call('/api/management/summary',cookie=cookie)[2])['total'],total)
-        self.assertEqual(self.call('/api/management/delete-preview','POST',{'username':'danchoi36'},cookie=cookie)[0],409)
+        self.assertEqual(self.call('/api/management/delete-preview','POST',{'username':'danchoi36'},cookie=cookie)[0],404)
 
     def test_assets_and_rate_limit_and_disabled_configuration(self):
         for path in dashboard.ASSETS:

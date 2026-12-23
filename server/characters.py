@@ -33,8 +33,9 @@ def initialize():
     crystals.initialize()
     with storage.connection(write=True) as db:
         # Approved 15/10: keep all 79 existing Vua36 items and expose 90 slots.
-        db.execute('INSERT INTO settings(name,value) VALUES (?,?) ON CONFLICT(name) DO NOTHING',
-                   (f'inventory_slots:{storage.PROFILE_ID}', '90'))
+        if db.has_table('characters') and db.execute('SELECT 1 FROM characters WHERE profile_id=?',(storage.PROFILE_ID,)).fetchone():
+            db.execute('INSERT INTO settings(name,value) VALUES (?,?) ON CONFLICT(name) DO NOTHING',
+                       (f'inventory_slots:{storage.PROFILE_ID}', '90'))
         db.execute('CREATE TABLE IF NOT EXISTS characters ('
                    'profile_id INTEGER PRIMARY KEY REFERENCES worlds(profile_id),'
                    'username TEXT UNIQUE NOT NULL REFERENCES users(username))')
@@ -42,6 +43,8 @@ def initialize():
         military_rank.initialize_ranking(db)
         if db.execute('SELECT 1 FROM characters WHERE profile_id=?', (storage.PROFILE_ID,)).fetchone():
             return
+        if db.execute('SELECT 1 FROM settings WHERE name=?', ('character_seed_v1',)).fetchone():
+            return  # A clean factory seed needs no legacy player account.
         if not db.execute('SELECT 1 FROM users WHERE username=?', ('danchoi36',)).fetchone():
             raise RuntimeError('Approved legacy owner danchoi36 is missing; migration stopped')
         db.execute('INSERT INTO characters VALUES (?,?)', (storage.PROFILE_ID, 'danchoi36'))

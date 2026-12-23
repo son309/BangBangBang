@@ -1,7 +1,7 @@
 {
   "version": 1,
   "encoding": "base64+gzip+json",
-  "sha256": "ee933aefc6d2d3810319834cab6dea2193b2bd77d12fbc95d660e6011969c8af",
+  "sha256": "dc16290faebe51b8da34556f2608151846c361954b2f36d5aa112f3c02f22fbd",
   "parts": [
     "part-000.b64",
     "part-001.b64",
@@ -22,17 +22,15 @@
     "part-016.b64",
     "part-017.b64",
     "part-018.b64",
-    "part-019.b64",
-    "part-020.b64",
-    "part-021.b64",
-    "part-022.b64",
-    "part-023.b64"
+    "part-019.b64"
   ],
   "tables": 124,
-  "rows": 61545,
+  "rows": 60613,
   "sanitization": {
     "password_hashes": 0,
     "sessions": 0,
-    "accounts": "disabled repository demo identities; no production database export"
+    "accounts": 0,
+    "player_records": 0,
+    "source": "static game catalogs and anonymous factory starter template only"
   }
 }

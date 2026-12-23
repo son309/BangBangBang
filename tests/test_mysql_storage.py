@@ -17,10 +17,10 @@ class MySQLStorageTests(unittest.TestCase):
     def tearDownClass(cls):cls.fixture.close()
     def test_import_is_idempotent_and_native_catalogs_load(self):
         manifest=initialize()
-        self.assertEqual(manifest['users']['rows'],6)
+        self.assertEqual(manifest['users']['rows'],0)
         import sixcube_server
         sixcube_server.load_tank_database()
-        with storage.connection() as db:self.assertEqual(db.execute('SELECT COUNT(*) FROM users').fetchone()[0],6)
+        with storage.connection() as db:self.assertEqual(db.execute("SELECT COUNT(*) FROM users WHERE username IN ('1','123456','danchoi36','danchoi37','html5_m5_xayda','html5_seed_local')").fetchone()[0],0)
     def test_rollback_bound_values_and_upsert(self):
         try:
             with storage.connection(write=True) as db:
@@ -40,13 +40,17 @@ class MySQLStorageTests(unittest.TestCase):
             with self.assertRaises(Error):readonly.execute('UPDATE settings SET value=? WHERE name=?',('wrong','mysql_bound'))
         finally:readonly.close()
     def test_foreign_keys_auto_ids_mail_trigger_and_game_ledgers(self):
+        from auth_store import Store
+        import characters
+        characters.initialize()
+        created=Store().register('mail_fixture','fixture-password','fixture-password')
         with storage.connection(write=True) as db:
             with self.assertRaises(IntegrityError):
                 db.execute('INSERT INTO garage VALUES(?,?,?,?,?)',(999999999,1,'orphan',1,'{}'))
             ident=db.execute('INSERT INTO guilds(name,data) VALUES(?,?)',('MYSQL Guild','{}')).lastrowid
             self.assertGreater(ident,0)
             with self.assertRaises(IntegrityError):db.execute('INSERT INTO guilds(name,data) VALUES(?,?)',('mysql guild','{}'))
-            profile=30000791;recipient=json.dumps({'id':profile,'username':'fixture'})
+            profile=created['profileId'];recipient=json.dumps({'id':profile,'username':'fixture'})
             db.execute('INSERT INTO offline_mail_v1(id,profile_id,recipient,subject,body,rewards,created_at) VALUES(?,?,?,?,?,?,?)',('mysql-mail',profile,recipient,'test','test','[]',1))
             db.execute('INSERT INTO offline_mail_send_v1(request_id,payload_hash,mail_id,created_at) VALUES(?,?,?,?)',('mysql-mail-request','hash','mysql-mail',1))
             receipt=db.execute('SELECT profile_id,recipient FROM offline_mail_send_v1 WHERE request_id=?',('mysql-mail-request',)).fetchone()

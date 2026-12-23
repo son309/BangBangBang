@@ -96,9 +96,14 @@ def lobby_frames():
 
 def garage():
     with connection() as db:
-        return [json.loads(data) for tank_id,data in db.execute(
+        rows=[json.loads(data) for tank_id,data in db.execute(
             'SELECT tank_id,data FROM garage WHERE profile_id=? ORDER BY ordinal', (profile_id(),))
                 if tank_id not in DEFERRED_TANKS]
+        if not rows and profile_id()==PROFILE_ID and not db.execute('SELECT 1 FROM worlds WHERE profile_id=?',(PROFILE_ID,)).fetchone():
+            # Internal, unowned factory templates for the native catalog loader.
+            row=db.execute('SELECT value FROM settings WHERE name=?',('character_seed_v1',)).fetchone()
+            if row:return json.loads(row[0])['tanks']
+        return rows
 
 
 def load_world():

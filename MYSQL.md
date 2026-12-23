@@ -64,3 +64,17 @@ BB_TEST_MYSQL_URL=mysql://root:password@127.0.0.1:3306/ python -m unittest disco
 Every fixture creates and drops a uniquely named `bb_test_…` schema. Tests never
 fall back to `BB_MYSQL_URL` when `BB_TEST_MYSQL_URL` is missing. Without it the
 integration suite is skipped. Never point this setting at production credentials.
+
+## Private local accounts
+
+The factory seed now contains no game accounts, characters, owned tanks,
+Guilds, ranking entries, match history or account administration receipts.
+Only anonymous starter templates and native configuration are retained.
+
+For a loopback development database, run `python server/setup_local.py --url
+mysql://user:password@127.0.0.1:3306/bangbang --reset-local` and enter the admin
+and player passwords when prompted. This replaces only the explicitly selected
+local schema, creates player `son`, and configures management user `admin` in
+private `.env`. The helper refuses remote hosts and system databases. Omitting
+`--reset-local` refuses an existing schema. Do not use this helper for Railway.
+The `.env` file is ignored by Git and is never included in deployments.

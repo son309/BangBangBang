@@ -39,7 +39,7 @@ def valid_user(db, username):
 
 
 def next_profile_id(db):
-    greatest = int(db.execute('SELECT COALESCE(MAX(profile_id),0) FROM worlds').fetchone()[0])
+    greatest = max(storage.PROFILE_ID, int(db.execute('SELECT COALESCE(MAX(profile_id),0) FROM worlds').fetchone()[0]))
     if has_table(db, 'admin_account_deleted_v1'):
         greatest = max(greatest, int(db.execute(
             'SELECT COALESCE(MAX(profile_id),0) FROM admin_account_deleted_v1').fetchone()[0]))

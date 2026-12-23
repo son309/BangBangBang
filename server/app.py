@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import os
+from local_environment import load as load_local_environment
+load_local_environment()
 import json
 import logging
 import sys
