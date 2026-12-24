@@ -153,6 +153,8 @@ def complete(db, state, arena):
             progress['second_pet_earned'] = True
             progress['second_pet_pending'] = True
         current['best_grade'] = max(current['best_grade'],evaluation(arena)[0])
+    import account_progression
+    account_progression.award(db, state, arena, solo=True)
     packets = deliver(db, progress) if won else []
     shop._set(db, SETTING, progress)
     packets.append((1304, city_body(progress)))

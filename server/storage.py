@@ -118,14 +118,15 @@ def save_world(state, arena_snapshot, *, db=None, before_write=None):
     if db is None:
         with connection() as opened:
             return save_world(state, arena_snapshot, db=opened, before_write=before_write)
-    clean = {k: v for k, v in state.items() if k != 'battle'}
-    battle = state.get('battle')
-    clean['battle'] = {k: v for k, v in battle.items() if k != 'actions'} if battle else None
+    progression_before = {k: state[k] for k in ('level', 'exp') if k in state}
     # The GATE thread reuses one connection, but each snapshot is still its own
     # durable transaction. No async queue, reduced synchronous mode or save gap.
     try:
         db.execute('START TRANSACTION')
         result = before_write(db) if before_write else None
+        clean = {k: v for k, v in state.items() if k != 'battle'}
+        battle = state.get('battle')
+        clean['battle'] = {k: v for k, v in battle.items() if k != 'actions'} if battle else None
         db.execute('UPDATE worlds SET state=?,arena=?,updated_ms=? WHERE profile_id=?',
                    (json.dumps(clean, ensure_ascii=False, separators=(',', ':')),
                     arena_snapshot, time.time_ns() // 1_000_000, profile_id()))
@@ -133,6 +134,7 @@ def save_world(state, arena_snapshot, *, db=None, before_write=None):
         return result
     except BaseException:
         db.rollback()
+        state.update(progression_before)
         raise
 
 

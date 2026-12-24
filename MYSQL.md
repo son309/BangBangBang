@@ -78,3 +78,21 @@ local schema, creates player `son`, and configures management user `admin` in
 private `.env`. The helper refuses remote hosts and system databases. Omitting
 `--reset-local` refuses an existing schema. Do not use this helper for Railway.
 The `.env` file is ignored by Git and is never included in deployments.
+
+## New-player progression
+
+Only newly created characters receive progression version 1. They start at
+account level 1 with zero EXP, no VIP or premium currency, the native level-1
+Iron Man tank, the default Ash outfit and an empty collection. Bots default to
+level 1. PvE clears, skills/builds and equipment begin empty; chapter stages
+unlock through the existing clear requirements. Existing characters, including
+`son`, are never reset or converted by startup or login.
+
+Account EXP uses `CharLevelTemplate_table.xml` thresholds through level 40.
+Completed PvP matches grant the map's native `fExp` and `iGolden`. Successful
+solo clears use the existing first solo settlement row (165 EXP and 500 Bạc)
+as a repeatable baseline reward; this does not implement the original daily
+bonus calendar. Training rooms, forfeits and failed PvE runs grant no account
+EXP. The level and wallet commit atomically with the result; a per-run receipt
+prevents duplicate rewards. Native character sync updates the level/EXP display
+without needing to sign in again. Tests use disposable MySQL schemas only.

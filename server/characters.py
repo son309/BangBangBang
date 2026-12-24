@@ -72,7 +72,8 @@ def for_username(username, db=None):
     row = db.execute('SELECT value FROM settings WHERE name=?', ('character_seed_v1',)).fetchone()
     if row is None:
         raise RuntimeError('Character migration has not been installed')
-    seed = json.loads(row[0])
+    import account_progression
+    seed = account_progression.starter(db, json.loads(row[0]))
     ident = account_lifecycle.next_profile_id(db)
     state = deepcopy(seed['state'])
     state.update(char_id=ident, char_uuid=f'multiplayer-char-{ident}', name=username,
@@ -100,6 +101,9 @@ def for_username(username, db=None):
                              '4': [starter_appearance.new_item(ident)], '7': []},
                 'cosmetic_shop_profile': dict(avatar=starter_appearance.ASH, decorate=0, currency=seed['currency']),
                 starter_appearance.marker_key(ident): starter_appearance.receipt(ident, equipped=True, added=True),
+                'pve_stamina': dict(version=1, thew=int(account_progression.level_row(db, 1)['iThew']), thew_buy=0, thew_vip=0),
+                'pve_progress': dict(clears=0, last_run='', pending=0, maps={}, hard_maps={}),
+                'pk_bot_setup': dict(__import__('bot_setup').default_setup(), allies=[1]*4, enemies=[1]*5),
                 'crystal_profile': {'boards': {str(i): {'name': '', 'items': [0]*30} for i in (1, 2)},
                                     'rolls': [0, 0]}}
     db.executemany('INSERT INTO settings VALUES (?,?)',
@@ -210,6 +214,13 @@ def login_payload(mid, body, state):
         head = bytearray(body[:126])
         struct.pack_into('<I', head, 0, state['char_id'])
         head[4:6] = bytes((state['sex'], state['level']))
+        if state.get('progression_version') == 1:
+            head[6:52] = bytes(46)  # No captured VIP, double EXP or military progression.
+            struct.pack_into('<i', head, 10, int(state.get('exp', 0)))
+            head[60:76] = bytes(16)
+            head[80:118] = bytes(38)
+            struct.pack_into('<I', head, 80, int(state.get('created_at', 0)))
+            head[120:122] = bytes(2)
         import inventory
         with storage.connection() as db:
             struct.pack_into('<H', head, 118, inventory.grocery_capacity(db)-45)

@@ -1,3 +1,4 @@
+import {accountLevelExp} from './account_levels.js';
 import {buildRankedPanel} from './m813_ranked.js';
 import {element,assetImage,textInput,setText} from './m8_ui_helpers.js';
 import {createNativePanel} from './m81_native_panel.js';
@@ -88,10 +89,17 @@ function createSidebar(ui){
   }
   const list=at(element('div',null,'m84-sidebar-players'),5,37,163,464);root.append(list,
     at(scrollbar(ui,464,{green:true,onUp:()=>list.scrollBy?.(0,-66),onDown:()=>list.scrollBy?.(0,66)}),169,37));
+  const experience=at(element('div',null,'account-experience'),9,504,170,15);
+  Object.assign(experience.style,{fontSize:'11px',textAlign:'center',color:'#fff',border:'1px solid #67bed6',borderRadius:'4px',overflow:'hidden',lineHeight:'15px'});
+  root.append(experience);
   let previous='';const online=createRoomsOnlineList(ui,list);
   return {root,update(){
+    const c=nativeSidebarPlayer(ui.state,ui.assets.flowPresentation);
+    if(c){const required=accountLevelExp[c.level],exp=Math.max(0,Number(c.exp)||0),percent=required>0?Math.min(100,100*exp/required):100;
+      setText(experience,required>0?`Cấp ${c.level} · EXP ${exp}/${required}`:`Cấp ${c.level} · Tối đa`);
+      experience.style.background=`linear-gradient(to right,#367d42 ${percent}%,#17364b ${percent}%)`;experience.title=experience.textContent;}
     if(online.update()){previous='';return;}
-    const c=nativeSidebarPlayer(ui.state,ui.assets.flowPresentation);if(!c)return;
+    if(!c)return;
     const key=JSON.stringify([c.accountId,c.name,c.level,c.avatarId,c.decorateId,c.eloSection,c.rank?.name,c.rank?.type]);if(key===previous)return;previous=key;
     const row=at(element('article',null,'m84-sidebar-player'),0,0,SIDEBAR.width,SIDEBAR.height);row.dataset.accountId=String(ui.state.accountId);
     row.title=c.name||'';row.setAttribute('aria-label',[c.name,c.rank?.name].filter(Boolean).join(' · '));

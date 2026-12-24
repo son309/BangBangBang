@@ -431,6 +431,15 @@ class MultiplayerGate:
             raise
 
     def _clear_local(self, *, battle_exit=False, reason='left', actor=None):
+        if self.state.get('progression_version') == 1:
+            # A retired worker may no longer have a snapshot to project. Never
+            # overwrite its committed EXP with the GATE's older session copy.
+            stored = self.db.execute('SELECT state FROM worlds WHERE profile_id=?', (self.profile,)).fetchone()
+            if stored:
+                committed = json.loads(stored[0])
+                for key in ('level', 'exp'):
+                    if key in committed:
+                        self.state[key] = committed[key]
         old_scene = (self.state.get('battle') or {}).get('scene_id', self.room_id or 0)
         self._restore_primary()
         self.state['room'] = self.state['battle'] = None

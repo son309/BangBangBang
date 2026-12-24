@@ -491,7 +491,7 @@ class BattleService:
             return None
         state=match.states[profile]
         return {key:deepcopy(state[key]) for key in ('room','battle','multiplayer_room_id','multiplayer_object_id',
-                'elo','elo_section','pre_elo_section','season_id') if key in state}
+                'elo','elo_section','pre_elo_section','season_id','level','exp') if key in state}
 
     def bind(self,profile,session_state):
         snapshot=self._call('bind',int(profile))
@@ -735,6 +735,8 @@ class BattleService:
             from battle_participants import private
             for ident,state in match.states.items():
                 actor=match.arena.actors[match.objects[ident]]
+                import account_progression
+                match.pending.extend(private(actor,packet) for packet in account_progression.packets(self._db, state))
                 match.pending.extend(private(actor,packet) for packet in ranked_matches.update_packets(state))
         self._fanout(match,match.pending)
         match.pending=[];match.error=''

@@ -630,6 +630,9 @@ def _client_handler(conn: socket.socket, addr) -> None:
             from pk_rules import settlement
             packets=[settlement(arena) if mid==1708 else (mid,body) for mid,body in packets]
             packets+=ranked_matches.update_packets(session_state)
+        if session_state.get('progression_version') == 1 and any(mid == 1708 for mid, _ in packets) and not session_state.get('multiplayer_room_id'):
+            import account_progression
+            packets += account_progression.packets(world_db, session_state)
         frames=[_frame(msg_id,body) for msg_id,body in skin_effects.present_packets(packets,session_state,arena)]
         if frames:
             # TCP already carries concatenated frames. Keep every packet and

@@ -393,9 +393,19 @@ def _settle(db, state, arena, now, *, player=None):
                    rank_results=rank_result)
     db.execute('INSERT INTO match_history VALUES(?,?,?,?,?,?)',
                (ident, battle['match_uuid'], season, int(now * 1000), ranked, _json(summary)))
-    db.execute('DELETE FROM match_history WHERE profile_id=? AND match_uuid NOT IN '
-               '(SELECT match_uuid FROM match_history WHERE profile_id=? ORDER BY ended_ms DESC,match_uuid DESC LIMIT ?)',
-               (ident, ident, HISTORY_LIMIT))
+    # MySQL rejects LIMIT directly inside an IN subquery. Select the obsolete
+    # keys first and remove them in this same settlement transaction.
+    stale = db.execute('SELECT match_uuid FROM match_history WHERE profile_id=? '
+                       'ORDER BY ended_ms DESC,match_uuid DESC LIMIT 18446744073709551615 OFFSET ?',
+                       (ident, HISTORY_LIMIT)).fetchall()
+    if stale:
+        db.executemany('DELETE FROM match_history WHERE profile_id=? AND match_uuid=?',
+                       ((ident, row[0]) for row in stale))
+    import account_progression
+    reward = account_progression.award(db, state, arena)
+    if reward is not None:
+        summary['account_reward'] = reward
+        db.execute('UPDATE match_history SET summary=? WHERE profile_id=? AND match_uuid=?', (_json(summary), ident, battle['match_uuid']))
     battle.update(completed_recorded=True, rank_result=rank_result, result_summary=summary)
     context = brief(db, ident, now)
     state.update(context)
@@ -476,7 +486,7 @@ def checkpoint(state, arena, snapshot, db, *, now=None):
         db.rollback()
         raise
     battle.update(working['battle'])
-    for key in ('elo', 'elo_section', 'pre_elo_section', 'season_id'):
+    for key in ('elo', 'elo_section', 'pre_elo_section', 'season_id', 'level', 'exp'):
         if key in working:
             state[key] = working[key]
 
