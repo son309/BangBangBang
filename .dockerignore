@@ -1,0 +1,15 @@
+# Only deployment inputs enter the build context. Local databases, credentials,
+# Git history and development tools must remain outside the image.
+**
+!requirements.txt
+!server/
+!server/**
+!www/
+!www/**
+!data/
+!data/**
+!deploy/
+!deploy/railway/
+!deploy/railway/**
+**/__pycache__
+**/*.pyc

@@ -99,6 +99,10 @@ without needing to sign in again. Tests use disposable MySQL schemas only.
 
 ## Direct Railway game URL
 
+`railway.json` selects `deploy/railway/Dockerfile` explicitly and retains the
+real game readiness healthcheck. `.dockerignore` limits the build context to
+deployment inputs, excluding local credentials, database files and Git history.
+
 The same game service serves the HTML5 frontend, assets, APIs and native
 WebSocket bridge. Open `https://bangbang-server-production.up.railway.app/`;
 the root redirects to `/html5/`. No separate frontend service or Sites gateway
