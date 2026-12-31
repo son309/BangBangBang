@@ -1876,14 +1876,20 @@ def _client_handler(conn: socket.socket, addr) -> None:
 def _serve(bind="0.0.0.0", ready=None) -> None:
     global GATE_TEMPLATES
     from cpp_backend import initialize as initialize_acceleration
-    initialize_acceleration()
-    characters.initialize()
-    guilds.initialize()
-    offline_mail.initialize()
-    world_boss_store.initialize()
-    ranked_matches.initialize()
-    GATE_TEMPLATES = load_templates()
-    load_tank_database()
+    def boot_step(name, action):
+        started = time.monotonic()
+        print(f'[native-startup] Loading {name}', flush=True)
+        result = action()
+        print(f'[native-startup] Loaded {name} in {time.monotonic()-started:.2f}s', flush=True)
+        return result
+    boot_step('combat backend', initialize_acceleration)
+    boot_step('characters', characters.initialize)
+    boot_step('guilds', guilds.initialize)
+    boot_step('mail', offline_mail.initialize)
+    boot_step('world boss', world_boss_store.initialize)
+    boot_step('ranking', ranked_matches.initialize)
+    GATE_TEMPLATES = boot_step('lobby packets', load_templates)
+    boot_step('combat catalogs', load_tank_database)
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     if sys.platform == "win32":
@@ -1897,7 +1903,7 @@ def _serve(bind="0.0.0.0", ready=None) -> None:
         sock.bind((bind, LISTEN_PORT))
     except OSError as exc:
         log.exception("[sixcube] bind :%s failed", LISTEN_PORT)
-        return
+        raise
     sock.listen(32)
     if ready is not None:
         ready.set()
@@ -1910,14 +1916,25 @@ def _serve(bind="0.0.0.0", ready=None) -> None:
             log.exception("[sixcube] accept error")
 
 
-def start_sixcube(bind="0.0.0.0") -> None:
+def start_sixcube(bind="0.0.0.0", *, startup_timeout=180) -> None:
     # Fail required-cpp mode synchronously, before launching a daemon thread.
     from cpp_backend import initialize as initialize_acceleration
     initialize_acceleration()
     ready = threading.Event()
-    threading.Thread(target=_serve, args=(bind, ready), daemon=True).start()
-    if bind == "127.0.0.1" and not ready.wait(60):
-        raise RuntimeError("Native local server did not become ready; see the error above")
+    errors = []
+    def serve():
+        try:
+            _serve(bind, ready)
+        except Exception as exc:
+            errors.append(exc)
+            log.exception('[native-startup] Initialization failed')
+            ready.set()
+    threading.Thread(target=serve, daemon=True).start()
+    if bind == "127.0.0.1":
+        if not ready.wait(startup_timeout):
+            raise RuntimeError(f'Native local server did not become ready within {startup_timeout}s; inspect native-startup stage logs')
+        if errors:
+            raise RuntimeError('Native local server initialization failed') from errors[0]
 
 
 if __name__ == "__main__":
