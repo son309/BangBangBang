@@ -99,8 +99,8 @@ without needing to sign in again. Tests use disposable MySQL schemas only.
 
 ## Direct Railway game URL
 
-`railway.json` selects `deploy/railway/Dockerfile` explicitly and retains the
-real game readiness healthcheck. `.dockerignore` limits the build context to
+The root `Dockerfile` lets Railway detect the container build directly. The
+service retains the real game readiness healthcheck. `.dockerignore` limits the build context to
 deployment inputs, excluding local credentials, database files and Git history.
 
 The same game service serves the HTML5 frontend, assets, APIs and native
