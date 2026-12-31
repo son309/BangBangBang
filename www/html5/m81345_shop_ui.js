@@ -142,15 +142,27 @@ function dialogIntent(value){
     :{kind:'open_box',item:shopItemReference(value.item,value.container)});
 }
 function currentDialog(ui,value){return !ui.disposed&&ui.confirmation===value&&ui.epoch===value.epoch&&ui.identity===value.identity&&ui.client.generation===value.generation;}
-async function runDialog(ui,value,action){
+export async function runNormalShopDialog(ui,value,action){
   if(!currentDialog(ui,value)||value.busy||!(action==='status'?canRecover(ui):canUseNormalShop(ui)))return;
-  if(action==='preview'&&value.mode==='buy'&&(!whole(value.quantity,1,maxQuantity(value.goods))||!value.goods.payments.some(p=>p.key===value.payment))){
+  if((action==='preview'||action==='buy')&&value.mode==='buy'&&(!whole(value.quantity,1,maxQuantity(value.goods))||!value.goods.payments.some(p=>p.key===value.payment))){
     value.notice='Nhập số lượt mua nguyên từ 1 đến '+numberText(maxQuantity(value.goods))+'.';ui.render();return;
   }
   if(action==='apply'&&!value.preview)return;
-  value.busy=true;value.notice=action==='preview'?'Đang kiểm tra giá, số lượng và phần thưởng…':action==='apply'?'Đang chờ máy chủ xác nhận…':'Đang kiểm tra biên nhận đã lưu…';ui.render();
+  value.busy=true;value.notice=(action==='preview'||action==='buy')?'Đang kiểm tra giá, số lượng và phần thưởng…':action==='apply'?'Đang chờ máy chủ xác nhận…':'Đang kiểm tra biên nhận đã lưu…';ui.render();
   try{
-    const result=action==='preview'?await ui.client.prepareShop(dialogIntent(value)):action==='apply'?await ui.client.applyShop(value.preview):await ui.client.reconcileShop();
+    let result=(action==='preview'||action==='buy')?await ui.client.prepareShop(dialogIntent(value)):action==='apply'?await ui.client.applyShop(value.preview):await ui.client.reconcileShop();
+    if(!currentDialog(ui,value))return;
+    if(action==='buy'&&result&&result.status!=='committed'){
+      const payment=value.goods.payments.find(p=>p.key===value.payment),quote=result.quote;
+      const unchanged=quote?.kind==='buy'&&quote.goods_id===value.goods.goodsId&&quote.item_id===value.goods.itemId
+        &&quote.quantity===value.quantity&&quote.payment===value.payment&&quote.coin_type===payment.coinType
+        &&quote.unit_price===payment.price&&quote.total_price===payment.price*value.quantity;
+      if(!unchanged){
+        value.preview=result;value.stage='confirm';value.notice='Thông tin từ máy chủ đã thay đổi. Kiểm tra giá và phần thưởng bên dưới trước khi xác nhận mua.';return;
+      }
+      value.notice='Đang mua và đồng bộ vật phẩm…';ui.render();
+      result=await ui.client.applyShop(result);
+    }
     if(!currentDialog(ui,value))return;
     if(!result)throw new Error('Phiên giao dịch đã thay đổi. Hãy mở lại cửa hàng.');
     ui.snapshot=ui.client.snapshot?.()||ui.snapshot;
@@ -191,7 +203,7 @@ export function renderNormalShopConfirmation(ui,value){
   if(pending){
     body.append(note('Giao dịch đã có mã đối soát. Kiểm tra kết quả để đồng bộ với máy chủ.'));
     if(pending.invalid)body.append(note('Không đọc được bản ghi cục bộ. Giữ nguyên dữ liệu trình duyệt để kiểm tra.','error'));
-    primary=button('Kiểm tra kết quả',()=>runDialog(ui,value,'status'),'normal-shop-reconcile',!!pending.invalid||!canRecover(ui));
+    primary=button('Kiểm tra kết quả',()=>runNormalShopDialog(ui,value,'status'),'normal-shop-reconcile',!!pending.invalid||!canRecover(ui));
   }else if(value.stage!=='done'&&value.mode!=='recover'){
     const icon=value.mode==='buy'?value.goods.icon:normalShopOffer(ui,value.item.templateId)?.icon,hero=element('div',null,'m81345-shop-hero');
     if(icon){const image=normalShopIcon(icon,'','',82,82);if(image)hero.append(image);}
@@ -217,13 +229,18 @@ export function renderNormalShopConfirmation(ui,value){
       details.append(note(`Máy chủ xác nhận: ${numberText(quote.total_price)} ${shopCurrencyName(quote.coin_type)}.`),rewardList(quote.rewards,'Nhận sau khi mua'));
       boxDetails(details,normalShopBox(ui,value.goods.boxId||value.goods.itemId));
     }else if(quote?.kind==='open_box')boxDetails(details,quote.box);
-    else boxDetails(details,normalShopBox(ui,value.mode==='buy'?value.goods.boxId||value.goods.itemId:value.item.templateId));
+    else {
+      boxDetails(details,normalShopBox(ui,value.mode==='buy'?value.goods.boxId||value.goods.itemId:value.item.templateId));
+      if(value.mode==='buy'&&!details.childNodes.length){
+        details.append(note('Bạn nhận: '+nativeText(value.goods.name)),note('Nhấn Mua ngay để thanh toán và nhận vào tài khoản. Máy chủ sẽ kiểm tra số dư và quyền sở hữu trước khi mua.'));
+      }
+    }
     if(value.mode==='buy'&&normalShopBox(ui,value.goods.boxId||value.goods.itemId))details.append(note(value.goods.autoUse?'Nội dung gói được nhận ngay khi mua.':'Sau khi mua, vào Kho để chọn mở.'));
     body.append(details);
     if(value.stage==='confirm'){
-      primary=button(value.mode==='buy'?'Xác nhận mua':'Xác nhận mở 1',()=>runDialog(ui,value,'apply'),'normal-shop-confirm',!canUseNormalShop(ui));
+      primary=button(value.mode==='buy'?'Xác nhận mua':'Xác nhận mở 1',()=>runNormalShopDialog(ui,value,'apply'),'normal-shop-confirm',!canUseNormalShop(ui));
       footer.append(button('Chọn lại',()=>{value.stage='choose';value.preview=null;value.notice='';ui.render();},'normal-shop-back'));
-    }else primary=button('Xem trước',()=>runDialog(ui,value,'preview'),'normal-shop-preview',!canUseNormalShop(ui));
+    }else primary=button(value.mode==='buy'?'Mua ngay':'Xem phần thưởng',()=>runNormalShopDialog(ui,value,value.mode==='buy'?'buy':'preview'),value.mode==='buy'?'normal-shop-purchase':'normal-shop-preview',!canUseNormalShop(ui));
     if(!canUseNormalShop(ui)&&!value.busy)body.append(note(blocker(ui),'error'));
   }else if(value.mode==='recover'&&value.stage!=='done')body.append(note('Không có giao dịch đang chờ.'));
   if(value.notice){const status=note(value.notice);status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.classList.add('m81345-shop-dialog-status');body.append(status);}

@@ -30,7 +30,9 @@ export class M82MenuAudio {
     if(!this.preferences.effectsOn)this.stopEffects();return this.storageSaved;
   }
   reset(){return this.setPreferences(MENU_AUDIO_DEFAULTS);}
-  canPlay(){return !this.disposed&&this.active&&this.unlocked&&!globalThis.document?.hidden;}
+  // Background music continues across tab switches; short effects remain foreground-only.
+  canPlayMusic(){return !this.disposed&&this.active&&this.unlocked;}
+  canPlay(){return this.canPlayMusic()&&!globalThis.document?.hidden;}
   track() {
     const key=this.catalog?.screens?.[this.screen]??this.catalog?.phases?.[this.phase];
     return key?this.catalog?.assets?.[key]:null;
@@ -46,8 +48,8 @@ export class M82MenuAudio {
     if(!this.music)return;
     // SoundTool.playBGMMusic base volume is .5, then musicVolRatio /100.
     this.music.volume=.5*this.preferences.musicVolume/100;
-    if(!this.canPlay()||!this.preferences.musicOn||!this.preferences.musicVolume){this.music.pause();return;}
-    if(this.music.paused){const current=this.music;current.play().then(()=>{if(this.disposed||current!==this.music||!this.canPlay()||!this.preferences.musicOn)current.pause();else this.stats.musicStarts++;}).catch(()=>{this.stats.blocked++;});}
+    if(!this.canPlayMusic()||!this.preferences.musicOn||!this.preferences.musicVolume){this.music.pause();return;}
+    if(this.music.paused){const current=this.music;current.play().then(()=>{if(this.disposed||current!==this.music||!this.canPlayMusic()||!this.preferences.musicOn)current.pause();else this.stats.musicStarts++;}).catch(()=>{this.stats.blocked++;});}
   }
   effect(key='common') {
     if(!this.canPlay()||!this.preferences.effectsOn||!this.preferences.effectsVolume||this.voices.size>=4)return;
