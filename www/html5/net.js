@@ -3,7 +3,9 @@ import {encodeVersion, encodeLogin, encodeBind, encodeEnter, encodeReady,
   encodeSync, encodeTick, encodeChatHeartbeat} from './protocol.js';
 import {decodePacket} from './protocol_m8.js';
 
-const PHASE_TIMEOUT = 12000;
+// AUTH/GATE validate several MySQL-backed session and profile reads. The live
+// Railway round trip can exceed 12s even when authentication succeeds.
+const PHASE_TIMEOUT = 30000;
 const CHAR_PACKETS = [1005, 1503, 1016, 1955, 1050, 1029, 1028, 1047, 1036];
 const GARAGE_PACKETS = [1100, 1455, 1454, 1045, 1023, 1150, 1724];
 const CONTAINER_IDS = [0, 2, 3, 4, 6, 7, 9, 10];
