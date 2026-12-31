@@ -67,9 +67,8 @@ def _session(h):
 
 
 def _origin_ok(h):
-    origin=h.headers.get('Origin','')
-    expected=os.environ.get('BB_PUBLIC_ORIGIN') or 'http://'+h.headers.get('Host','')
-    return origin==expected.rstrip('/')
+    from deployment_runtime import same_public_origin
+    return same_public_origin(h)
 
 
 def _open():

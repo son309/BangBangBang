@@ -11,9 +11,8 @@ sys.path.insert(0, str(ROOT / 'server'))
 # This deployment requires an already initialized production MySQL database.
 # Never seed a new database over a missing/misconfigured production connection.
 from mysql_store import Connection
-probe=Connection()
-try:probe.direct('SELECT 1').fetchone()
-finally:probe.close()
+from deployment_runtime import same_public_origin, wait_for_mysql
+wait_for_mysql(Connection)
 # Remove only the explicitly retired database files, after MySQL validation.
 retired=Path('/persist')
 for name in ('bangbang.sqlite3','bangbang-before-mysql.sqlite3'):
@@ -26,11 +25,7 @@ import app
 import html5_bridge
 
 public_origin = os.environ['BB_PUBLIC_ORIGIN'].rstrip('/')
-public_host = urlsplit(public_origin).netloc.lower()
-def same_origin(handler):
-    return (handler.headers.get('Origin', '').rstrip('/') == public_origin
-            and handler.headers.get('Host', '').lower() == public_host)
-html5_bridge._same_origin = same_origin
+html5_bridge._same_origin = same_public_origin
 
 old_get, old_post, old_head = app.Handler.do_GET, app.Handler.do_POST, app.Handler.do_HEAD
 old_send_header = app.Handler.send_header
@@ -50,7 +45,7 @@ def guard(original):
         if (path.startswith('/admin') and path not in dashboard_paths) or path.startswith('/api/admin/'):
             return self.send_error(404)
         origin = self.headers.get('Origin')
-        if self.command == 'POST' and origin and origin.rstrip('/') != public_origin:
+        if self.command == 'POST' and origin and not same_public_origin(self):
             return self.send_error(403)
         if path in ('/', '/index.html'):
             self.send_response(302)

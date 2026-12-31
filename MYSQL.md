@@ -96,3 +96,21 @@ bonus calendar. Training rooms, forfeits and failed PvE runs grant no account
 EXP. The level and wallet commit atomically with the result; a per-run receipt
 prevents duplicate rewards. Native character sync updates the level/EXP display
 without needing to sign in again. Tests use disposable MySQL schemas only.
+
+## Direct Railway game URL
+
+The same game service serves the HTML5 frontend, assets, APIs and native
+WebSocket bridge. Open `https://bangbang-server-production.up.railway.app/`;
+the root redirects to `/html5/`. No separate frontend service or Sites gateway
+is required for this URL.
+
+Set `BB_PUBLIC_ORIGIN` to the exact HTTPS origin of the Railway domain. Optional
+`BB_ADDITIONAL_ORIGINS` is a comma-separated list of explicitly trusted legacy
+origins. Each browser request must still pair its Origin with the same Host;
+this does not enable cross-origin cookies or wildcard CORS. Browser WebSockets
+use the page's own hostname and `wss:` automatically. Management remains at
+`/admin/`, with the existing independent administrator credentials.
+
+Production startup waits up to 120 seconds for transient MySQL connection
+failures while a database wakes. Invalid credentials or an uninitialized schema
+fail immediately; startup never resets or initializes the production database.
