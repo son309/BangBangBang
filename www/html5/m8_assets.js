@@ -1,3 +1,4 @@
+import {installOkarunMenus,okarunPortrait,OKARUN_ID,OKARUN_EXTERNAL} from './okarun_mvp.js';
 import {M7Assets} from './m7_assets.js';
 import {nativeHudFrames,nativeHudFrameGeometry} from './m7_robo_hud.js';
 import {element,assetImage} from './m8_ui_helpers.js';
@@ -180,6 +181,7 @@ export class M8UIAssets {
     // Flash's preload module already has its embedded artwork when the screen
     // opens. Decode its small fixed image set at UI startup as well, avoiding a
     // first loading frame containing tanks floating over an empty background.
+    await installOkarunMenus(this);
     await this.preloadImages(['loading.background','loading.shadow','loading.versus',
       'loading.hexagon','loading.selfHexagon','loading.progress','loading.progressTrack','loading.map19Mini']);
     return this;
@@ -211,6 +213,7 @@ export class M8UIAssets {
     host.dispose=()=>this.menuAnimations.release(movie);return host;
   }
   selectionHeadForTank(tank,{animate=true,className=''}={}) {
+    if(Number(tank?.tankId)===OKARUN_ID)return okarunPortrait(document,200,className);
     const externalId=this.tankExternal(tank),row=this.hud?.portraits?.[String(externalId)]?.presentationOnlyLevelLook
       ?null:this.panels?.selectionHeads?.[String(externalId)];
     let content,bounds;
@@ -235,6 +238,7 @@ export class M8UIAssets {
   }
   portraitForTank(tank,options={}) {return this.createPortrait(this.tankExternal(tank),{...options,tank});}
   createPortrait(externalId,{size=200,className='',animate=true,tank=null,preferNative=size>=160,haloBehindBody=false,...options}={}) {
+    if(Number(tank?.tankId)===OKARUN_ID||Number(externalId)===OKARUN_EXTERNAL)return okarunPortrait(document,size,className);
     if(tank)externalId=m81338VisualExternal(tank,externalId);
     const host=element('span',null,`m8-portrait ${className}`);host.style.width=`${size}px`;host.style.height=`${size}px`;
     // AvatarView is not a 200px clipping mask. TankCellProxy adds its own hex mask.

@@ -55,8 +55,9 @@ def rows(db, filename):
                         (filename,)).fetchone()
     if source is None:
         raise RewardError('catalog_missing', 'Thiếu bảng dữ liệu gốc: ' + filename)
-    return [dict(row) for row in db.execute('SELECT * FROM ' + storage.quote(source[0])
-                                           + ' ORDER BY _ordinal')]
+    from okarun_data import merge_rows
+    return merge_rows(filename, [dict(row) for row in db.execute('SELECT * FROM ' + storage.quote(source[0])
+                                           + ' ORDER BY _ordinal')])
 
 
 def _setting(db, name, default):

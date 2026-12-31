@@ -5664,6 +5664,33 @@
       "autoUse": false,
       "available": true,
       "boxId": 2005025
+    },
+    {
+      "goodsId": 99000901,
+      "itemId": 10000901,
+      "tab": 2,
+      "grantKind": "tank",
+      "name": "Okarun · MVP",
+      "description": "MVP · Lao nhanh, lá chắn, biến hình 6 giây",
+      "icon": {
+        "url": "/html5/okarun.png",
+        "width": 200,
+        "height": 200,
+        "sha256": "ecc2fdc70f07e186f2ab14bfe20327a766f427ac5cd13b435ece03fd20ad98c0"
+      },
+      "containerType": 0,
+      "maxCount": 1,
+      "payments": [
+        {
+          "key": "primary",
+          "coinType": 2,
+          "price": 1000,
+          "quantity": 1
+        }
+      ],
+      "canUseGift": false,
+      "autoUse": false,
+      "available": true
     }
   ],
   "boxes": {
@@ -9504,7 +9531,18 @@
       "container": 2,
       "stack_max": 9999,
       "nativeType": 27
+    },
+    "tank:10000901": {
+      "key": "tank:10000901",
+      "kind": "tank",
+      "id": 10000901,
+      "category": "tank",
+      "name": "Okarun · MVP",
+      "max_quantity": 1,
+      "unique": true,
+      "level": 1,
+      "note": "Tank vĩnh viễn LV1; không tự trang bị hoặc nâng cấp."
     }
   },
-  "revision": "dc39dc77190e11116b44d482805fe5f9813478c6f0a6ea6210b8ab8127b2001e"
+  "revision": "4ea26448617b3bb7dc64ebafb762258497aea038301f0c196f899d3e1a9e1637"
 }

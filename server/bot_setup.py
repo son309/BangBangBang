@@ -7,7 +7,7 @@ import bot_loadouts
 from storage import connection, setting_key
 
 SETTING = 'pk_bot_setup'
-AI_TANKS = {10000019:'Gundam',10000001:'Iron Man',10000056:'Quan Vũ',
+AI_TANKS = {10000901:'Okarun · MVP',10000019:'Gundam',10000001:'Iron Man',10000056:'Quan Vũ',
             10000031:'Captain',10000065:'Tiên Cá',10000003:'Panda',
             10000029:'Chopper',10000032:'Teddy Bear',10000041:'Legolas',10000063:'Thạch Sanh',
             10000002:'Groot',10000037:'Hồ Lô',10000073:'Baymax',10000085:'Athena',

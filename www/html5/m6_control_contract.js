@@ -34,6 +34,9 @@ const pointSelection = new Set([1, 10, 11, 14]);
  * select the ID; this contract neither creates slots nor predicts replacement.
  */
 export function selectionMode(skill, actualId = skill?.nId) {
+  // Explicitly authored MVP contract; inherited source selection types stay intact.
+  if([990100,990201,990301,990401].includes(Number(actualId))&&Number(skill?.nId)===Number(actualId))
+    return Number(skill.iSType)===(Number(actualId)>=990301?0:1)?(Number(actualId)>=990301?'server':'point'):null;
   const id = Number(actualId), type = Number(skill?.iSType ?? 0);
   if (!skill || Number(skill.nId) !== id || !selectionTypes.has(id)
       || selectionTypes.get(id) !== type) return null;

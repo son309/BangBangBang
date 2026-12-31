@@ -1,3 +1,4 @@
+import {installOkarunHud} from './okarun_mvp.js';
 import {M6Assets} from './m6_assets.js';
 import {isBattleMap as isPKMap} from './m810_modes.js';
 import {loadPveCatalog} from './m81314_assets.js';
@@ -143,6 +144,7 @@ export class M7Assets extends M6Assets {
         if (value.lazyPages) for (const page of value.pages || []) this.roboLazyPages.add(page.url);
         for (const [key, child] of Object.entries(value)) if (key !== 'frames' && child && typeof child === 'object') inspect(child);
       };
+      await installOkarunHud(this.roboCatalog);
       inspect(this.roboCatalog.effects);
       return this.roboCatalog;
     })().catch(error => { this.roboCatalogTask = null; throw error; });

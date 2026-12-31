@@ -71,8 +71,9 @@ def template_rows(filename):
         rec = db.execute('SELECT sql_table FROM template_sources WHERE filename=?', (filename,)).fetchone()
         if rec is None:
             raise ValueError(f'Missing template source {filename}')
-        return tuple({k: row[k] for k in row.keys() if k != '_ordinal' and row[k] is not None}
-                     for row in db.execute(f'SELECT * FROM {quote(rec[0])} ORDER BY _ordinal'))
+        from okarun_data import merge_rows
+        return tuple(merge_rows(filename, tuple({k: row[k] for k in row.keys() if k != '_ordinal' and row[k] is not None}
+                     for row in db.execute(f'SELECT * FROM {quote(rec[0])} ORDER BY _ordinal'))))
 
 
 def setting(name):

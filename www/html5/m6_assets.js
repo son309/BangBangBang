@@ -4,6 +4,7 @@ import {loadPKCatalog, mergePKCatalog} from './m89_pk_maps.js';
 import {isBattleMap,loadModeCatalog,mergeModeCatalog} from './m810_modes.js';
 import {loadDeathCatalog,mergeDeathCatalog} from './m811_death.js';
 import {loadPveCatalog,mergePveCatalog,companionSceneManifests} from './m81314_assets.js';
+import {installOkarunBattle,OKARUN_ID} from './okarun_mvp.js';
 import {loadM81319Tanks,mergeM81319Tanks} from './m81319_tanks.js';
 import {loadWorldBossCatalog,mergeWorldBossCatalog} from './m81330_assets.js';
 import {isWorldBossScene,WORLD_BOSS_MAP} from './m81330_protocol.js';
@@ -234,6 +235,7 @@ export class M6Assets extends BattleAssets {
         }
         if(pve)await loadLocalPveSupport(catalog,{
           'm6_asset_catalog.json':sha256,'m81314_assets_catalog.json':pve.sha256});
+        await installOkarunBattle(catalog);
         Object.defineProperty(catalog, 'm6Hydrated', {value: true});
         if (generation === this.catalogGeneration) {
           this.catalog = catalog; this.catalogSha256 = sha256; this.catalogBytes = bytes.byteLength;
@@ -445,6 +447,7 @@ export class M6Assets extends BattleAssets {
       await this.loadResource(selected.map.sky, true);
     }
     for (const character of scene.characters) {
+      if(Number(character.tankId)===OKARUN_ID)continue;
       const appearance = catalog.appearances[String(m81338VisualExternal(character,character.externalId))];
       for (const part of [appearance?.body, appearance?.engine, appearance?.cannon]) await this.loadPart(part);
     }

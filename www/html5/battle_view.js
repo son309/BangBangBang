@@ -1,3 +1,4 @@
+import {drawOkarun} from './okarun_mvp.js';
 import {SpriteSurface, rendererPreference, saveRendererPreference} from './sprite_surface.js';
 import {createBattleGeometry} from './battle_geometry.js';
 import {BattleInput} from './battle_input.js';
@@ -754,6 +755,7 @@ export class BattleView {
   }
 
   drawActor(actor, state, now) {
+    if(drawOkarun(this,actor,state,now))return;
     const catalog = this.prepared.catalog;
     const {visualBaseExternalId: baseExternalId, externalId: external, appearance, transition, shadow} = actorAppearance(catalog, actor, state);
     if (!appearance) { this.store.recordMissing(`appearance:${external}`, 'binding_absent'); return; }

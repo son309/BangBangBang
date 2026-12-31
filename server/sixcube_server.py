@@ -50,7 +50,7 @@ import guild_protocol
 import guild_combat
 import queue
 import skin_effects
-from storage_import import garage_payload, tank_instance_payload
+from storage_import import garage_payload, tank_instance_payload, GARAGE_FIELDS
 from battle_persistence import dump_arena, restore_arena, resume_packets
 from server_logging import get_logger
 
@@ -161,6 +161,10 @@ def load_tank_database() -> dict[str, dict]:
     tanks = {}
     for record in storage.garage():
         tanks[record['uuid']] = tanks[str(record['tank_id'])] = record
+    # Internal catalog prototype, never inserted into a player's garage.
+    template = {field: '' if fmt == 's' else 0 for field, fmt in GARAGE_FIELDS}
+    template.update(uuid='mvp-okarun-template', tank_id=10000901, level=1, external_id=9901)
+    tanks['10000901'] = template
     TANKS_DB = tanks
     return tanks
 

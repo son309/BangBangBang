@@ -20,7 +20,7 @@ from combat_math import D, Shield, apply_damage, damage_amount, heal, quantize
 from combat_protocol import move_event, skill_event, scene, stop_move
 from battle_participants import human, private, other_viewers
 
-SUPPORTED_TANKS = {10000094, 10000097, 10000113, 10000056, 10000019, 10000001, 10000003, 10000029, 10000032, 10000033,
+SUPPORTED_TANKS = {10000901,10000094, 10000097, 10000113, 10000056, 10000019, 10000001, 10000003, 10000029, 10000032, 10000033,
                    10000031, 10000002, 10000008, 10000038, 10000039, 10000047, 10000041, 10000043,
                    10000048, 10000051, 10000063, 10000100, 10000045, 10000069, 10000089, 10000090,
                    10000065, 10000103, 10000107, 10000105, 10000112,10000037,10000073,10000085,
@@ -40,6 +40,7 @@ from functools import lru_cache
 
 @lru_cache(maxsize=1)
 def tank_action_classes():
+    from okarun_actions import OkarunActions
     from laclongquan_actions import LacLongQuanActions
     from magneto_actions import MagnetoActions
     from timegoddess_actions import TimeGoddessActions
@@ -131,7 +132,7 @@ def tank_action_classes():
     from doraemon_actions import DoraemonActions
     from zhuge_actions import ZhugeActions
     from erlang_actions import ErlangActions
-    return {10000094:LacLongQuanActions,10000097:MagnetoActions,10000113:TimeGoddessActions,
+    return {10000901:OkarunActions,10000094:LacLongQuanActions,10000097:MagnetoActions,10000113:TimeGoddessActions,
                10000056: QuanVuActions, 10000019: GundamActions,
                10000001: IronManActions, 10000003: PandaActions,
                10000029: ChopperActions, 10000032: TeddyActions, 10000033: PeaActions,
